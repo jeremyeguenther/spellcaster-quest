@@ -74,10 +74,10 @@ async function speak(text) {
 function voiceNote() { const n=$('#vn'); if (n) n.textContent = prefs.voice==='device' ? '' : !tts ? 'Claude’s voices aren’t available here yet, so your device’s voice will read.' : trouble; }
 const hush = () => { turnNo++; try { tts?.stop(); } catch {} try { speechSynthesis.cancel(); } catch {} };
 let flashing = 0;
-async function flash(q, noVoice) { // show the word, then hide it
+async function flash(q, noVoice, quick) { // show the word, then hide it
   const me = ++flashing, n = $('#clue'); if (!n) return;
   n.innerHTML = `<span class="bigword">${q.w}</span>`; note(noVoice ? 'No voice here, so look closely! The word will hide.' : 'Look closely! The word will hide.');
-  await wait(1500 + q.w.length*180);
+  await wait(quick ? 600 + q.w.length*70 : 1500 + q.w.length*180); // a peek is quick; a word nobody can hear stays longer
   if (me===flashing && B?.q===q && B.phase==='spell') { $('#clue').innerHTML = clue(q); note('Now spell it!'); }
 }
 
@@ -228,7 +228,7 @@ function chooseWord(r) {
 // Difficulty d climbs with realm, stage and spell, and drifts with how the child is doing.
 function makeQ(w, r) {
   const d = (B.pool ? topGrade()*5+1 : B.g*5+B.s) + (r===2?1:0) + H.adapt, L = w.length;
-  const q = {w, s:ALL[w]?.s||'', r, tries:0, peek:false, keys:d>=12, open:d>=22, slots:[], bank:[], done:false};
+  const q = {w, s:ALL[w]?.s||'', r, tries:0, peek:false, peeks:3, keys:d>=12, open:d>=22, slots:[], bank:[], done:false};
   let give = [];
   if (d<=1) { const order = [...w].map((c,i)=>i).sort((a,b) => ('aeiou'.includes(w[b])?1:0)-('aeiou'.includes(w[a])?1:0) || a-b); give = order.slice(d<=0?Math.max(1,Math.floor(L/3)):Math.ceil(L/2)); }
   else if (d===2 || (d>=12 && d<=14)) give=[0];
@@ -412,7 +412,7 @@ function panel(cls) {
   if (B.phase==='pick') h = `<h2>Pick a spell</h2><div class="spells">${SPELLS.map((s,i)=>{ const no=i>=known(), rest=B.cool[i]>0; return `<button ${act('spell',i)} ${no||rest?'disabled':''}>${IC[s.k]}<b>${s.n}</b><small>${no?(i===1?'Beat 1 kind of monster':'Beat 3 kinds of monster'):rest?'Resting':`${B.pool?'':s.t+', '}${s.p+bonus('staff')} power`}</small></button>`; }).join('')}</div>
     <div class="tools"><button class="btn alt" ${act('drink')} ${!H.potions||H.hp>=hmax()?'disabled':''}>${IC.potion}Potion (${H.potions})</button><button class="btn alt" ${act('leave')}>Step away</button></div>`;
   else if (B.phase==='spell') { const nx=q.slots.findIndex(s=>!s.c), full=q.slots.length&&nx<0;
-    h = `<p class="clue" id="clue">${clue(q)}</p><div class="tools"><button class="btn alt" ${act('hear')}>${IC.hear}${prefs.flash?'See it':'Hear it'}</button>${prefs.flash?'':`<button class="btn alt" ${act('peek')} title="Shows the word for a moment. The spell gets half power.">${IC.peek}Peek</button>`}<button class="btn alt" ${act('hint')} ${B.hints?'':'disabled'}>${IC.hint}Hint (${B.hints})</button></div>
+    h = `<p class="clue" id="clue">${clue(q)}</p><div class="tools"><button class="btn alt" ${act('hear')}>${IC.hear}${prefs.flash?'See it':'Hear it'}</button>${prefs.flash?'':`<button class="btn alt" ${act('peek')} ${q.peeks?'':'disabled'} title="Shows the word for a moment. The spell gets half power.">${IC.peek}Peek (${q.peeks})</button>`}<button class="btn alt" ${act('hint')} ${B.hints?'':'disabled'}>${IC.hint}Hint (${B.hints})</button></div>
     <div class="slots">${q.slots.map((s,i)=>`<button class="slot${s.lock?' lock':''}${i===nx?' next':''}" ${act('slot',i)} aria-label="${s.c?'Letter '+s.c:'Empty space'}">${s.c}</button>`).join('')}${q.open&&nx<0?'<span class="slot next"></span>':''}</div><p class="note ${cls||''}" id="note" role="status">${B.msg||B.how||''}</p>
     ${q.keys?`<div class="keys">${['qwertyuiop','asdfghjkl','zxcvbnm'].map(r=>`<div>${[...r].map(c=>`<button ${act('key',c)}>${c}</button>`).join('')}</div>`).join('')}</div>`:`<div class="bank">${q.bank.map((b,i)=>`<button class="tile" ${act('tile',i)} ${b.used?'disabled':''}>${b.c}</button>`).join('')}</div>`}
     <div class="tools">${B.kind==='lock'?`<button class="btn alt" ${act('leave')}>Step away</button>`:''}<button class="btn alt" ${act('back')}>Erase</button><button class="btn go" ${act('cast')} ${full?'':'disabled'}>Cast the spell!</button></div>`; }
@@ -454,7 +454,7 @@ const DO = {
  del(v) { if (sure!==v) { sure=v; return draw(); } sure=null; heroes=heroes.filter(h=>h.id!==v); store(); cloud(()=>db.doc(`data/users/${uid}/${v}`).delete()); draw(); },
  showCode, copy, codeIn:()=>codeIn(), bring, shutMove() { draft.code=''; $('#mv').close(); }, go, back2:()=>go('world'), travel:v=>+v===H.realm?go('world'):realmOpen(+v)&&enter(+v,true),
  spell:v=>pick(+v), tile:v=>put(B.q.bank[v].c,+v), key:v=>put(v), slot:v=>B.phase==='spell'&&unput(+v), back, cast, next, hint, drink, leave, line:nextLine, read:()=>speak(D.lines[D.i]).catch(()=>toast('No voice is available here.')),
- hear:()=>say(B.q), peek() { B.q.peek=true; hush(); flash(B.q); },
+ hear:()=>say(B.q), peek() { const q=B.q; if (B.phase!=='spell' || !q.peeks || $('#clue .bigword')) return; q.peek=true; q.peeks--; hush(); panel(); flash(q,false,true); },
  buy(v) { if (v==='potion') { if (H.coins<15||H.potions>=5) return; H.coins-=15; H.potions++; } else { const w=WARES.find(w=>w.k===v); if (H.coins<w.c||H.own.includes(v)) return; H.coins-=w.c; H.own.push(v); H[w.slot]=v; } sfx('buy'); save(); draw(); },
  wear(v) { H[WARES.find(w=>w.k===v).slot]=v; sfx('tap'); save(); draw(); },
  duel(v) { let p; if (v==='tricky') p=tricky(); else { p=[...new Set($('#ls').value.toLowerCase().split(/[^a-z]+/).filter(w=>w.length>1&&w.length<16))].slice(0,40); if (!p.length) { $('#lsn').textContent='Type a few words first.'; return; } H.list=p; draft.list=null; save(); }
