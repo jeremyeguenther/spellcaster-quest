@@ -125,3 +125,6 @@ body.play{overflow:hidden;position:fixed;inset:0}
 @media(max-width:600px){.hrow{flex-wrap:wrap}.me{flex:1 1 52%}.hud button{flex:1 0 auto;justify-content:center;padding:4px 8px;min-height:44px}#toasts{top:176px}.slots{min-height:50px}.slot{height:50px}.spells .ic{width:34px;height:34px}.chat{grid-template-columns:70px minmax(0,1fr)}.chat .face svg{width:70px;height:84px}.chat p{font-size:18px}}
 .who2{flex:none}
 fieldset[hidden]{display:none}
+/* transfer codes */
+#mv{max-width:480px}#mv p{margin-bottom:10px}#mo,#mc{font:700 18px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;margin-bottom:8px}#mv .fine{font-size:15px;color:var(--dim);margin:14px 0 0}
+.found{display:flex;gap:12px;align-items:center;background:var(--soft);border-radius:14px;padding:8px 14px;margin-bottom:10px}.found svg{width:56px;height:68px;flex:none}[hidden]{display:none!important}

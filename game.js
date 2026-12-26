@@ -168,7 +168,7 @@ const gotPage = () => { hud(); toast(pages()===3 ? 'That is all 3 pages! Go to t
 
 // ---------- moving ----------
 const DIRS = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
-const busy = () => view!=='world' || B || D || $('#set').open;
+const busy = () => view!=='world' || B || D || document.querySelector('dialog[open]');
 function route(tx,ty) { // breadth-first; the last cell may be something to bump into
   const from=me.go||[me.x,me.y], key=(x,y)=>y*MW+x, prev=new Map([[key(...from),-1]]), q=[from];
   while (q.length) { const [x,y]=q.shift(); if (x===tx&&y===ty) { const out=[]; let k=key(x,y); while (prev.get(k)!==-1) { out.unshift([k%MW,Math.floor(k/MW)]); k=prev.get(k); } return out; }
@@ -380,12 +380,12 @@ const SCREENS = {
  title() {
   const make = draft.making || !heroes.length;
   return `<main class="title">${scene(0)}<div class="show"><h1>Spellcaster Quest</h1><p>Five dragons gobbled up the words from the Great Spellbook. Spell them right to win them back!</p><div class="duo"><div>${hero({robe:draft.robe,skin:draft.skin,staff:'crystal',hat:'plain',pet:'owl'})}</div><div>${foe(0,4)}</div></div></div>
-  <div class="card">${!make ? `<h2>Who is playing?</h2><div class="saved">${heroes.map(h=>`<div><button class="pick" ${act('load',esc(h.id))}>${hero(h)}<span><b>${esc(h.name)}</b><small>Level ${+h.lv}, ${Object.keys(h.stars).length} battles won</small></span></button><button class="quiet" ${act('del',esc(h.id))}>${sure===h.id?'Tap again to delete':'Delete'}</button></div>`).join('')}</div><button class="btn" ${act('making',1)}>New wizard</button>`
+  <div class="card">${!make ? `<h2>Who is playing?</h2><div class="saved">${heroes.map(h=>`<div><button class="pick" ${act('load',esc(h.id))}>${hero(h)}<span><b>${esc(h.name)}</b><small>Level ${+h.lv}, ${Object.keys(h.stars).length} battles won</small></span></button><button class="quiet" ${act('del',esc(h.id))}>${sure===h.id?'Tap again to delete':'Delete'}</button></div>`).join('')}</div><div class="row"><button class="btn" ${act('making',1)}>New wizard</button><button class="btn alt" ${act('codeIn')}>I have a code</button></div>`
   : `<h2>Make your wizard</h2><label for="nm">Wizard name</label><input type="text" id="nm" maxlength="14" autocomplete="off" placeholder="A nickname is great" value="${esc(draft.name)}">
    <span class="lab">Robe</span><div class="row">${ROBES.map((c,i)=>`<button class="sw" style="background:${c}" aria-label="${['Red','Blue','Green','Orange','Purple'][i]} robe" aria-pressed="${draft.robe===i}" ${act('robe',i)}></button>`).join('')}</div>
    <span class="lab">Skin</span><div class="row">${SKINS.map((c,i)=>`<button class="sw" style="background:${c}" aria-label="Skin tone ${i+1}" aria-pressed="${draft.skin===i}" ${act('skin',i)}></button>`).join('')}</div>
    <span class="lab">Start at grade</span><div class="gr">${[0,1,2,3,4].map(i=>`<button aria-label="Grade ${i+1}" aria-pressed="${draft.grade===i}" ${act('grade',i)}>${i+1}</button>`).join('')}</div>
-   <div class="row" style="margin-top:20px"><button class="btn go" ${act('create')}>Start the quest</button>${heroes.length?`<button class="quiet" ${act('making','')}>Go back</button>`:''}</div>`}</div></main>`; },
+   <div class="row" style="margin-top:20px"><button class="btn go" ${act('create')}>Start the quest</button>${heroes.length?`<button class="quiet" ${act('making','')}>Go back</button>`:`<button class="btn alt" ${act('codeIn')}>I have a code</button>`}</div>`}</div></main>`; },
  map() { return top_()+`<main>${REALMS.map((r,g)=>{ const open=realmOpen(g), won=H.stars[g+'-4'], w=H.world?.[g], n=w?(w.side===3)+w.page+w.guard:0; return `<section class="realm${open?'':' shut'}">${scene(g)}<header><h2>${r.name}</h2><span>Grade ${g+1} words</span></header><div class="trip"><div class="who2">${foe(g,4)}</div><span>${!open?'Beat the dragon before this one to come here.':won?`${r.foes[4][1]} is beaten!`:`${n} of 3 pages found`}</span>${open?`<button class="btn" ${act('travel',g)}>${H.realm===g?'You are here':'Go here'}</button>`:`<span class="lk">${IC.lock}</span>`}</div></section>`; }).join('')}</main>`; },
  shop() { return top_()+`<main class="page"><h1>Wizard shop</h1><p>Beat monsters and open chests to earn coins. You have ${H.coins}.</p><div class="wares">
   <div class="ware">${IC.potion.replace('class="ic"','')}<b>Healing potion</b><span>Fills 2 hearts. You have ${H.potions} of 5.</span><button class="btn" ${act('buy','potion')} ${H.coins<15||H.potions>=5?'disabled':''}>${H.potions>=5?'Bag is full':'Buy for 15 coins'}</button></div>
@@ -423,30 +423,53 @@ function panel(cls) {
 function draw() { document.body.classList.toggle('play',view==='world'); app.innerHTML = SCREENS[view](); if (view==='world') { $('#stage').prepend(canvas); VW=0; size(); hud(); panel(); } }
 function go(v) { hush(); held=[]; path=[]; view=v; draw(); scrollTo(0,0); }
 
+// ---------- moving a wizard to another device ----------
+let coming = null;
+function showCode() {
+  $('#set').close(); if (!H.tid) { H.tid=1+rnd(2**24-1); } save(); const code=heroToCode(H), web=!window.claude && /^http/.test(location.protocol);
+  $('#mv').innerHTML = `<h2>Move ${esc(H.name)}</h2><p>On the other device, open the game and choose <b>I have a code</b>. Then paste or type this in.</p><textarea id="mo" readonly rows="4" aria-label="Transfer code">${code}</textarea><p class="note" id="mn" role="status"></p>
+    <div class="row"><button class="btn go" ${act('copy','code')}>Copy code</button>${web?`<button class="btn" ${act('copy','link')}>Copy link</button>`:''}<button class="btn alt" ${act('shutMove')}>Done</button></div><p class="fine">This is a copy of ${esc(H.name)} as of now. Make a new code after playing more.</p>`;
+  $('#mv').showModal();
+}
+async function copy(v) { const code=$('#mo').value, s=v==='link'?location.origin+location.pathname+'#w-'+code:code;
+  try { await navigator.clipboard.writeText(s); $('#mn').textContent = v==='link'?'Link copied! Open it on the other device.':'Code copied!'; }
+  catch { if (v==='link') $('#mo').value=s; $('#mo').select(); $('#mn').textContent='Press and hold, or Ctrl+C, to copy this.'; } }
+function codeIn(text) {
+  coming=null; $('#mv').innerHTML = `<h2>Bring your wizard</h2><label for="mc" style="display:block">Transfer code</label><textarea id="mc" rows="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Paste or type it here"></textarea><div id="mp" role="status"></div><div class="row"><button class="btn go" id="mb" ${act('bring')} disabled>Bring them here</button><button class="btn alt" ${act('shutMove')}>Cancel</button></div>`;
+  if (!$('#mv').open) $('#mv').showModal(); $('#mc').value=text||draft.code||''; checkCode();
+}
+function checkCode() {
+  const s=draft.code=$('#mc').value, c=coming=codeToHero(s.replace(/^.*#w-/s,'')), same=c&&heroes.find(h=>h.tid===c.tid); $('#mb').disabled=!c; $('#mb').textContent=same?'Replace':'Bring them here';
+  $('#mp').innerHTML = c ? `<div class="found">${hero(c)}<span><b>${esc(c.name)}</b>, level ${c.lv}<br>${c.coins} coins, ${Object.keys(c.w).length} words practiced</span></div>${same?`<p class="note bad">${esc(same.name)}, level ${same.lv}, is already on this device and will be replaced by this one.</p>`:''}` : s.trim().length>19 ? '<p class="note bad">That code isn’t quite right. Check for a missing or wrong letter.</p>' : '';
+}
+function bring() { if (!coming) return; const c=coming, i=heroes.findIndex(h=>h.tid===c.tid); coming=null; draft.code='';
+  c.id = i>=0 ? heroes[i].id : 'h'+Date.now().toString(36)+rnd(1e6).toString(36); if (i>=0) heroes[i]=c; else heroes.push(c); H=c; draft.making=false; $('#mv').close(); sfx('win'); enter(H.realm,true); toast(`Welcome, ${H.name}!`); }
+function linkIn() { const m=location.hash.match(/^#w-([0-9A-Za-z-]+)$/); if (!m) return; try { history.replaceState(null,'',location.pathname+location.search); } catch {} document.querySelector('dialog[open]')?.close(); codeIn(m[1]); }
+
 // ---------- input ----------
 const DO = {
  robe:v=>{draft.robe=+v;draw();}, skin:v=>{draft.skin=+v;draw();}, grade:v=>{draft.grade=+v;draw();}, making:v=>{draft.making=!!v;draw();},
  create() { const n=draft.name.trim()||'Wizard'; H={id:'h'+Date.now().toString(36)+rnd(1e6).toString(36),name:n,robe:draft.robe,skin:draft.skin,start:draft.grade,lv:1,xp:0,coins:20,potions:1,own:['oak','plain'],staff:'oak',hat:'plain',pet:null,stars:{},w:{},list:[],adapt:0,good:0,t:0}; heroes.push(H); draft.making=false; draft.name=''; save(); sfx('win'); enter(H.start); },
  load(v) { H=heroes.find(h=>h.id===v); enter(H.realm ?? topGrade()); },
  del(v) { if (sure!==v) { sure=v; return draw(); } sure=null; heroes=heroes.filter(h=>h.id!==v); store(); cloud(()=>db.doc(`data/users/${uid}/${v}`).delete()); draw(); },
- go, back2:()=>go('world'), travel:v=>+v===H.realm?go('world'):realmOpen(+v)&&enter(+v,true),
+ showCode, copy, codeIn:()=>codeIn(), bring, shutMove() { draft.code=''; $('#mv').close(); }, go, back2:()=>go('world'), travel:v=>+v===H.realm?go('world'):realmOpen(+v)&&enter(+v,true),
  spell:v=>pick(+v), tile:v=>put(B.q.bank[v].c,+v), key:v=>put(v), slot:v=>B.phase==='spell'&&unput(+v), back, cast, next, hint, drink, leave, line:nextLine, read:()=>speak(D.lines[D.i]).catch(()=>toast('No voice is available here.')),
  hear:()=>say(B.q), peek() { B.q.peek=true; hush(); flash(B.q); },
  buy(v) { if (v==='potion') { if (H.coins<15||H.potions>=5) return; H.coins-=15; H.potions++; } else { const w=WARES.find(w=>w.k===v); if (H.coins<w.c||H.own.includes(v)) return; H.coins-=w.c; H.own.push(v); H[w.slot]=v; } sfx('buy'); save(); draw(); },
  wear(v) { H[WARES.find(w=>w.k===v).slot]=v; sfx('tap'); save(); draw(); },
  duel(v) { let p; if (v==='tricky') p=tricky(); else { p=[...new Set($('#ls').value.toLowerCase().split(/[^a-z]+/).filter(w=>w.length>1&&w.length<16))].slice(0,40); if (!p.length) { $('#lsn').textContent='Type a few words first.'; return; } H.list=p; draft.list=null; save(); }
   go('world'); const c=[[2,0],[-2,0],[0,2],[0,-2],[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[me.x+a,me.y+b]).find(([x,y])=>W.isF(x,y)&&!entAt(x,y))||[me.x,me.y]; const e={k:'foe',s:3,x:c[0],y:c[1],fx:c[0],fy:c[1],still:1,temp:1,calm:0,n:0}; W.ents.push(e); startFoe(e,p); },
- settings() { $('#sx').checked=prefs.sfx; $('#fl').checked=prefs.flash; $('#sw').hidden=!H; const v=$(`[name=voice][value=${prefs.voice}]`); if (v) v.checked=true; voiceNote(); $('#set').showModal(); },
+ settings() { $('#sx').checked=prefs.sfx; $('#fl').checked=prefs.flash; $('#sw').hidden=$('#mvb').hidden=!H; const v=$(`[name=voice][value=${prefs.voice}]`); if (v) v.checked=true; voiceNote(); $('#set').showModal(); },
  close() { hush(); $('#set').close(); }, swap() { $('#set').close(); H=null; W=null; B=null; D=null; go('title'); }
 };
 document.addEventListener('click', e => { const b=e.target.closest('[data-a]'); if (b && !b.disabled) DO[b.dataset.a](b.dataset.v); });
-document.addEventListener('input', e => { if (e.target.id==='nm') draft.name=e.target.value; if (e.target.id==='ls') draft.list=e.target.value;
+document.addEventListener('input', e => { if (e.target.id==='nm') draft.name=e.target.value; if (e.target.id==='ls') draft.list=e.target.value; if (e.target.id==='mc') checkCode();
   if (e.target.name==='voice') { hush(); prefs.voice=e.target.value; store(); voiceNote(); speak('Castle. The queen lives in a stone castle.').catch(() => $('#vn').textContent='This voice can’t play here.'); }
   if (e.target.id==='sx') { prefs.sfx=e.target.checked; store(); } if (e.target.id==='fl') { prefs.flash=e.target.checked; store(); if (B) panel(); } });
 const KEYS = {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
 document.addEventListener('keydown', e => {
   if (e.target.id==='nm' && e.key==='Enter') return DO.create();
-  if (view!=='world' || e.ctrlKey || e.metaKey || e.altKey || $('#set').open) return;
+  if (view!=='world' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
   const onBtn = e.target.closest?.('button');
   if (D) { if ((e.key==='Enter'||e.key===' ') && !onBtn && !e.repeat) { e.preventDefault(); nextLine(); } return; }
   if (B) {
@@ -472,8 +495,9 @@ function boot(d) {
   if (d?.draft) Object.assign(draft, d.draft);
   H = heroes.find(h => h.id===d?.hid) || null;
   if (H) { enter(H.realm ?? topGrade()); if (['map','shop','book'].includes(d.view)) go(d.view); } else draw();
-  connect(); requestAnimationFrame(frame);
+  connect(); requestAnimationFrame(frame); linkIn();
 }
+addEventListener('hashchange', linkIn);
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => { if (H) store(); return {hid:H?.id||null, view, draft}; });
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});

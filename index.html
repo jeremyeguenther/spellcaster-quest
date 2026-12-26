@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spellcaster Quest</title>
-<meta name="description" content="A top-down wizard adventure RPG that teaches spelling to kids in grades 1 to 5. Players walk a wizard through five storybook realms, help villagers, find lost pages, open chests, mend bridges and face dragons by hearing words and spelling them with letter tiles or a keyboard. It has levels, coins, a shop, a word book and custom spelling lists. Also: spelling game, overworld quest, educational RPG.">
+<meta name="description" content="A top-down wizard adventure RPG that teaches spelling to kids in grades 1 to 5. Players walk a wizard through five storybook realms, help villagers, find lost pages, open chests, mend bridges and face dragons by hearing words and spelling them with letter tiles or a keyboard. It has levels, coins, a shop, a word book and custom spelling lists, and a code moves a wizard to another device. Also: spelling game, overworld quest, educational RPG.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Berkshire+Swash&display=swap">
 <link rel="stylesheet" href="style.css"></head>
 <body><div id="app"></div>
 <dialog id="set" aria-labelledby="sh"><h2 id="sh">Settings</h2><label><input type="checkbox" id="sx">Sound effects</label><label><input type="checkbox" id="fl">Show each word for a moment instead of saying it</label>
 <fieldset><legend>Reading voice (tap to listen)</legend><label><input type="radio" name="voice" id="v-buttery" value="buttery">Buttery</label><label><input type="radio" name="voice" id="v-airy" value="airy">Airy</label><label><input type="radio" name="voice" id="v-glassy" value="glassy">Glassy</label><label><input type="radio" name="voice" id="v-rounded" value="rounded">Rounded</label><label><input type="radio" name="voice" id="v-device" value="device">My device’s voice</label></fieldset><p id="vn" role="status"></p>
-<div class="row" style="margin-top:14px"><button class="btn go" data-a="close">Done</button><button class="btn alt" id="sw" data-a="swap">Change wizard</button></div></dialog>
-<script src="words.js"></script><script src="art.js"></script><script src="world.js"></script><script src="game.js"></script></body></html>
+<div class="row" style="margin-top:14px"><button class="btn go" data-a="close">Done</button><button class="btn alt" id="sw" data-a="swap">Change wizard</button><button class="btn alt" id="mvb" data-a="showCode">Move to another device</button></div></dialog>
+<dialog id="mv"></dialog>
+<script src="words.js"></script><script src="art.js"></script><script src="world.js"></script><script src="transfer.js"></script><script src="game.js"></script></body></html>
