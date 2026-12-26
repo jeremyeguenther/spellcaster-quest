@@ -8,6 +8,7 @@ A top-down wizard adventure that teaches spelling to kids in grades 1 to 5. Walk
 
 - **Move:** arrow keys or WASD, tap the ground, or use the on-screen arrows on a phone or tablet.
 - **Spell:** hear the word, then tap the letters or type them. Press Enter to cast.
+- **New spells:** beating monsters unlocks Fireball and Comet. Frost, Heal, Thunder, Star Shower and Dragon Fire unlock at levels 3, 5, 7, 9 and 12.
 - **This week's words:** open Words and type your own spelling list to practice it.
 - Words are read by the device's own voice. If there is none, the word is shown for a moment, then hidden.
 - Progress is saved in the browser on that device only.

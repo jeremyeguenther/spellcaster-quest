@@ -82,7 +82,13 @@ async function flash(q, noVoice, quick) { // show the word, then hide it
 }
 
 // ---------- rules ----------
-const SPELLS = [{k:'spark',n:'Spark',p:2,t:'Easier word',cd:1},{k:'flame',n:'Fireball',p:3,t:'Medium word',cd:1},{k:'comet',n:'Comet',p:5,t:'Tricky word',cd:2}];
+// w: word tier (3 = a word from the next grade up), cd: turns it rests, lv: level that unlocks it (the first three come from beating monsters)
+const SPELLS = [{k:'spark',n:'Spark',p:2,w:0,t:'Easier word',cd:1},{k:'flame',n:'Fireball',p:3,w:1,t:'Medium word',cd:1},{k:'comet',n:'Comet',p:5,w:2,t:'Tricky word',cd:2},
+ {k:'frost',n:'Frost',p:2,w:1,t:'Medium word',cd:3,lv:3,x:'next miss is safe'},{k:'heal',n:'Heal',p:1,w:1,t:'Medium word',cd:3,lv:5,x:'gives 1 heart'},{k:'thunder',n:'Thunder',p:7,w:2,t:'Tricky word',cd:3,lv:7},
+ {k:'shower',n:'Star Shower',p:4,w:2,t:'Tricky word',cd:4,lv:9,x:'wakes resting spells'},{k:'dragon',n:'Dragon Fire',p:10,w:3,t:'Super tricky word',cd:4,lv:12}];
+const has = i => i<3 ? i<known() : H.lv>=SPELLS[i].lv;
+const mySpells = () => SPELLS.map((s,i) => has(i));
+const lockText = i => i===1?'Beat 1 kind of monster':i===2?'Beat 3 kinds of monster':`Reach level ${SPELLS[i].lv}`;
 const WARES = [
  {k:'oak',slot:'staff',n:'Oak staff',d:'Your first staff',c:0,v:0},{k:'crystal',slot:'staff',n:'Crystal staff',d:'+1 spell power',c:60,v:1},{k:'phoenix',slot:'staff',n:'Phoenix staff',d:'+2 spell power',c:180,v:2},{k:'star',slot:'staff',n:'Star staff',d:'+3 spell power',c:400,v:3},
  {k:'plain',slot:'hat',n:'Pointy hat',d:'A classic',c:0,v:0},{k:'crown',slot:'hat',n:'Crown hat',d:'+1 heart',c:80,v:1},{k:'moon',slot:'hat',n:'Moon hat',d:'+2 hearts',c:220,v:2},
@@ -209,17 +215,17 @@ function arrive() { S.pos=[me.x,me.y]; const i=W.ents.findIndex(e=>e.k==='coin'&
   if (i>=0) { S.got[W.ents[i].id]=1; W.ents.splice(i,1); H.coins+=2; sfx('buy'); fx.push({t:'pop',s:'+2',x:me.x,y:me.y,at:now(),c:'#ffd23f'}); store(); hud(); } }
 
 // ---------- spelling moments ----------
-const blank = o => ({g:W.g,s:0,pool:null,cool:[0,0,0],used:[],again:[],turn:0,miss:0,streak:0,hints:1+bonus('pet'),phase:'pick',q:null,msg:'',...o});
+const blank = o => ({g:W.g,s:0,pool:null,cool:SPELLS.map(()=>0),used:[],again:[],turn:0,miss:0,streak:0,hints:1+bonus('pet'),phase:'pick',q:null,msg:'',...o});
 function startFoe(e, pool) {
   const mmax = pool ? Math.min(8,pool.length)*3 : [4,6,7,10,18][e.s]+W.g*2; me.flip=e.fx<me.fx; me.dir='down';
   B = blank({kind:'foe',ent:e,s:e.s,pool:pool||null,mhp:mmax,mmax,name:pool?'Practice Golem':REALMS[W.g].foes[e.s][1]}); sfx('hit'); panel();
 }
 function startLock(e, r, s, how, win) { B = blank({kind:'lock',ent:e,s,r,how,win}); ask(r); }
-function ask(r) { B.turn++; const w=chooseWord(r); B.used.push(w); B.q=makeQ(w,r); B.phase='spell'; B.msg=''; sfx('tap'); panel(); say(B.q); }
+function ask(r, sp=0) { B.turn++; const w=chooseWord(r); B.used.push(w); B.q=makeQ(w,r); B.q.sp=sp; B.phase='spell'; B.msg=''; sfx('tap'); panel(); say(B.q); }
 function chooseWord(r) {
   const due = B.again.find(a => a.at<=B.turn && (B.pool || a.r===r));
   if (due) { B.again.splice(B.again.indexOf(due),1); return due.w; }
-  let list = B.pool || WORDS[B.g][r].map(x => x.w);
+  let list = B.pool || (r===3 ? WORDS[Math.min(4,B.g+1)][B.g<4?1:2] : WORDS[B.g][r]).map(x => x.w);
   let fresh = list.filter(w => !B.used.includes(w)); if (!fresh.length) { B.used = B.used.filter(w => !list.includes(w)); fresh = list; }
   const tr = tricky().filter(w => fresh.includes(w)); if (tr.length && Math.random()<.5) return tr[rnd(tr.length)];
   const seen = w => { const x=H.w[w]; return x ? x.c+x.m : 0; }, low = Math.min(...fresh.map(seen));
@@ -227,7 +233,7 @@ function chooseWord(r) {
 }
 // Difficulty d climbs with realm, stage and spell, and drifts with how the child is doing.
 function makeQ(w, r) {
-  const d = (B.pool ? topGrade()*5+1 : B.g*5+B.s) + (r===2?1:0) + H.adapt, L = w.length;
+  const d = (B.pool ? topGrade()*5+1 : B.g*5+B.s) + (r>=2?1:0) + H.adapt, L = w.length;
   const q = {w, s:ALL[w]?.s||'', r, tries:0, peek:false, peeks:3, keys:d>=12, open:d>=22, slots:[], bank:[], done:false};
   let give = [];
   if (d<=1) { const order = [...w].map((c,i)=>i).sort((a,b) => ('aeiou'.includes(w[b])?1:0)-('aeiou'.includes(w[a])?1:0) || a-b); give = order.slice(d<=0?Math.max(1,Math.floor(L/3)):Math.ceil(L/2)); }
@@ -239,8 +245,8 @@ function makeQ(w, r) {
   return q;
 }
 function pick(r) {
-  if (B.phase!=='pick' || r>=known() || B.cool[r]>0) return;
-  B.cool = B.cool.map(c => Math.max(0,c-1)); if (known()>1) B.cool[r]=SPELLS[r].cd; ask(r);
+  if (B.phase!=='pick' || !has(r) || B.cool[r]>0) return;
+  B.cool = B.cool.map(c => Math.max(0,c-1)); if (known()>1 || r>2) B.cool[r]=SPELLS[r].cd; ask(SPELLS[r].w, r);
 }
 const free = s => { if (s.b>=0) B.q.bank[s.b].used=false; s.c=''; s.b=-1; s.bad=false; };
 function put(c, bi=-1) {
@@ -267,12 +273,16 @@ async function cast() {
   if (right) {
     q.done=true; hush(); const clean = q.tries===0 && !q.peek;
     if (clean) { B.streak++; rec.c++; rec.run++; H.good=(H.good||0)+1; if (H.good>=4) { H.good=0; H.adapt=Math.min(3,H.adapt+1); } } else B.streak=0;
-    let p = SPELLS[q.r].p+bonus('staff'); if (!clean) p=Math.ceil(p/2); const combo=B.streak>=3&&B.kind==='foe'; if (combo) p++;
+    const sp=SPELLS[q.sp]; let p = sp.p+bonus('staff'); if (!clean) p=Math.ceil(p/2); const combo=B.streak>=3&&B.kind==='foe'; if (combo) p++;
     H.xp += 3+(B.pool?H.start:B.g)*2+q.r*2; B.phase='wait'; B.msg = combo?`${B.streak} in a row! Extra power!`:clean?'Perfect spelling!':'You got it!';
     sfx('good'); panel(); save();
-    const e=B.ent; fx.push({t:'zap',k:B.kind==='foe'?SPELLS[q.r].k:'spark',x0:me.fx,y0:me.fy-.7,x1:e.fx,y1:e.fy-.6,at:now(),d:620}); await wait(620); if (B!==b) return;
+    const e=B.ent, k=B.kind==='foe'?sp.k:'spark', z={t:'zap',k,x0:me.fx,y0:me.fy-.7,x1:e.fx,y1:e.fy-.6,at:now(),d:620,z:k==='dragon'?2:k==='thunder'?1.6:1};
+    if (k==='thunder') { z.x0=e.fx; z.y0=e.fy-4; } fx.push(z); if (k==='shower') for (const i of [1,2,3]) fx.push({...z,x0:e.fx-3+i*1.5,y0:e.fy-4,x1:e.fx+(i-2)*.5,at:now()+i*90,d:530});
+    await wait(620); if (B!==b) return;
     sfx('hit'); fx.push({t:'burst',x:e.fx,y:e.fy-.5,at:now()});
-    if (B.kind==='foe') { e.hit=now(); B.mhp=Math.max(0,B.mhp-p); fx.push({t:'pop',s:'-'+p,x:e.fx,y:e.fy-1,at:now(),c:'#fff'}); }
+    if (B.kind==='foe') { e.hit=now(); B.mhp=Math.max(0,B.mhp-p); fx.push({t:'pop',s:'-'+p,x:e.fx,y:e.fy-1,at:now(),c:'#fff'});
+      if (sp.k==='frost') B.frozen=true; if (sp.k==='shower') B.cool=B.cool.map((c,i)=>i===q.sp?c:0);
+      if (sp.k==='heal' && H.hp<hmax()) { H.hp++; fx.push({t:'pop',s:'+1',x:me.fx,y:me.fy-1,at:now(),c:'#8ff0b0'}); hud(); } }
     await wait(750); if (B!==b) return;
     if (B.kind==='lock') { const w=B.win; B=null; levelUp(); w(); save(); panel(); hud(); return; }
     if (B.mhp<=0) return beat(); B.phase='pick'; B.msg=''; panel(); return;
@@ -285,7 +295,7 @@ async function cast() {
   }
   q.done=true; rec.m++; rec.run=0; B.miss++; B.streak=0; H.good=0; H.adapt=Math.max(-3,H.adapt-1);
   B.again.push({w:q.w,r:q.r,at:B.turn+3}); B.phase='learn';
-  if (B.kind==='foe') { H.hp--; B.ent.lunge=now(); fx.push({t:'pop',s:'-1',x:me.fx,y:me.fy-1,at:now(),c:'#ff8f9c'}); }
+  B.safe=B.kind==='foe'&&!!B.frozen; if (B.safe) B.frozen=false; else if (B.kind==='foe') { H.hp--; B.ent.lunge=now(); fx.push({t:'pop',s:'-1',x:me.fx,y:me.fy-1,at:now(),c:'#ff8f9c'}); }
   save(); panel(); hud(); say(q,true);
 }
 function next() { if (B.phase!=='learn') return; hush();
@@ -294,9 +304,9 @@ function next() { if (B.phase!=='learn') return; hush();
   B.phase='pick'; B.msg=''; panel(); }
 function leave() { hush(); const e=B.ent; e.calm=now()+7000; W.ents=W.ents.filter(e=>!e.temp); B=null; panel(); hud(); }
 function drink() { if (!H.potions || H.hp>=hmax()) return; H.potions--; H.hp=Math.min(hmax(),H.hp+2); sfx('buy'); save(); hud(); if (B) panel(); }
-function levelUp(before=known()) { let up=false; while (H.xp>=need(H.lv)) { H.xp-=need(H.lv); H.lv++; up=true; } const n=[]; if (up) { H.hp=hmax(); n.push(`Level ${H.lv}! You are a ${rank(H)}. Your hearts are full.`); } for (let i=before;i<known();i++) n.push(`You learned a new spell: ${SPELLS[i].n}!`); n.forEach(toast); return n; }
+function levelUp(before=mySpells()) { let up=false; while (H.xp>=need(H.lv)) { H.xp-=need(H.lv); H.lv++; up=true; } const n=[]; if (up) { H.hp=hmax(); n.push(`Level ${H.lv}! You are a ${rank(H)}. Your hearts are full.`); } SPELLS.forEach((s,i) => { if (has(i) && !before[i]) n.push(`You learned a new spell: ${s.n}!`); }); n.forEach(toast); return n; }
 function beat() {
-  const e=B.ent, g=W.g, name=B.name, st=B.miss===0?3:B.miss<=2?2:1, before=known(), pool=B.pool, c=pool?8:4+g*2+e.s*3+(e.s===4?30:0);
+  const e=B.ent, g=W.g, name=B.name, st=B.miss===0?3:B.miss<=2?2:1, before=mySpells(), pool=B.pool, c=pool?8:4+g*2+e.s*3+(e.s===4?30:0);
   W.ents.splice(W.ents.indexOf(e),1); fx.push({t:'burst',x:e.fx,y:e.fy-.5,at:now(),big:1}); H.coins+=c; B=null; sfx('win');
   if (!pool) { const k=g+'-'+e.s; H.stars[k]=Math.max(H.stars[k]||0,st); }
   toast(`${name} is beaten! You got ${c} coins.`); levelUp(before);
@@ -354,7 +364,7 @@ function paint(t) {
     else if (e.k==='gate') { if (!shut(e.id)) { if (e.id==='a') continue; continue; } if (e.id==='a') continue;
       for (const [x,y] of e.cells) list.push([y+.45,()=>e.id==='b'?img('th',()=>svgWrap(W_SVG.thorn),x,y,1.25,1.57):img('wa',()=>svgWrap(W_SVG.wall),x,y,1.08,1.36)]); if (e.id==='d') { z=Math.max(...e.cells.map(c=>c[1]))+.6; f=()=>img('dg',()=>svgWrap(W_SVG.gate),e.x,z-.6,2.3,2.9); } }
     else if (e.k==='foe') { const w=e.s===4?3.4:e.s===3?1.9:1.4, dh=now()-(e.hit||-1e4), dl=now()-(e.lunge||-1e4), dx=dh<350?Math.sin(dh/25)*7:dl<450?Math.sin(dl/450*Math.PI)*(me.fx-e.fx)*T*.6:0;
-      f=()=>img('f'+g+e.s,()=>foe(g,e.s),e.fx,e.fy,w,w,{dx:dx+(e===fight?part:0),up:e.go?Math.abs(Math.sin(t/110))*T*.09:0,sq:1+bob*.02,flip:me.fx>e.fx}); if (e.see&&!B) tags.push(['!',e.fx,e.fy-w+.95,'#ffd23f']); }
+      f=()=>img('f'+g+e.s,()=>foe(g,e.s),e.fx,e.fy,w,w,{dx:dx+(e===fight?part:0),up:e.go?Math.abs(Math.sin(t/110))*T*.09:0,sq:1+bob*.02,flip:me.fx>e.fx}); if (e===fight&&B.frozen) list.push([z+.01,()=>img('ice',()=>svgWrap(W_SVG.ice),e.fx,e.fy,w*.95,w*.95,{dx:part})]); if (e.see&&!B) tags.push(['!',e.fx,e.fy-w+.95,'#ffd23f']); }
     if (f) list.push([z,f]); }
   const look=[H.robe,H.skin,H.staff,H.hat,H.pet].join(), up=me.dir==='up'&&!B, step=me.go?Math.sin(t/75):0;
   list.push([me.fy+.52,()=>img((up?'hb':'hf')+look,()=>up?heroBack(H):hero(H),me.fx,me.fy,1.5,1.82,{dx:-part,flip:me.flip,rot:step*.05,up:me.go?Math.abs(step)*T*.06:0})]);
@@ -365,8 +375,8 @@ function paint(t) {
   if (!B) tags.forEach(a=>tag(...a));
   if (B?.kind==='foe') { const e=B.ent, w=e.s===4?3.4:e.s===3?1.9:1.4, bw=Math.max(90,T*2), px=X(e.fx+.5)-bw/2, py=Math.max(top+72,Y(e.fy+.8-w)); tag(B.name,e.fx,(py-oy)/T-.06); cx.fillStyle='#02272b'; cx.beginPath(); cx.roundRect(px,py,bw,13,6); cx.fill(); cx.fillStyle='#ff6476'; cx.beginPath(); cx.roundRect(px+2,py+2,Math.max(0,(bw-4)*B.mhp/B.mmax),9,4); cx.fill(); }
   fx=fx.filter(f=>t-f.at<(f.d||900));
-  for (const f of fx) { const p=Math.max(0,(t-f.at)/(f.d||900));
-    if (f.t==='zap') { const s=spr('z'+f.k,()=>IC[f.k],T*.95,T*.95); if (s) { const x=X(f.x0+(f.x1-f.x0)*p+.5), y=Y(f.y0+(f.y1-f.y0)*p+.3)-Math.sin(p*Math.PI)*T*.7; cx.save(); cx.translate(x,y); cx.rotate(f.k==='comet'?0:p*6); cx.drawImage(s,-T*.47,-T*.47,T*.95,T*.95); cx.restore(); } }
+  for (const f of fx) { if (t<f.at) { if (f.t==='zap'&&f.at-t>20) continue; } const p=Math.max(0,(t-f.at)/(f.d||900));
+    if (f.t==='zap') { const zs=T*.95*(f.z||1), s=spr('z'+f.k,()=>IC[f.k],zs,zs); if (s) { const x=X(f.x0+(f.x1-f.x0)*p+.5), y=Y(f.y0+(f.y1-f.y0)*p+.3)-Math.sin(p*Math.PI)*T*.7; cx.save(); cx.translate(x,y); cx.rotate(/spark|flame|frost/.test(f.k)?p*6:0); cx.drawImage(s,-zs/2,-zs/2,zs,zs); cx.restore(); } }
     if (f.t==='burst') for (let i=0;i<(f.big?16:9);i++) { const a=i*.7,d=p*T*(f.big?1.7:1); cx.globalAlpha=1-p; cx.fillStyle=['#ffd23f','#fff','#ff6a4d'][i%3]; cx.beginPath(); cx.arc(X(f.x+.5)+Math.cos(a)*d,Y(f.y+.5)+Math.sin(a)*d,T*.11*(1-p*.5),0,7); cx.fill(); cx.globalAlpha=1; }
     if (f.t==='pop') { cx.font=`400 ${T*.7}px "Berkshire Swash",serif`; cx.textAlign='center'; cx.textBaseline='middle'; cx.lineJoin='round'; cx.lineWidth=7; cx.strokeStyle='#10292c'; const y=Y(f.y)-p*T*.7; cx.globalAlpha=p>.6?(1-p)*2.5:1; cx.strokeText(f.s,X(f.x+.5),y); cx.fillStyle=f.c; cx.fillText(f.s,X(f.x+.5),y); cx.globalAlpha=1; } }
 }
@@ -392,6 +402,7 @@ const SCREENS = {
   ${WARES.map(w=>{ const own=H.own.includes(w.k), on=H[w.slot]===w.k, pic = w.slot==='pet' ? `<svg viewBox="-6 -6 62 56" aria-hidden="true">${PETS[w.k]}</svg>` : hero({...H,pet:null,[w.slot]:w.k}); return `<div class="ware">${pic}<b>${w.n}</b><span>${w.d}</span><button class="btn${own?' alt':''}" ${act(own?'wear':'buy',w.k)} ${on||(!own&&H.coins<w.c)?'disabled':''}>${on?(w.slot==='pet'?'With you':'Wearing it'):own?'Use this':`Buy for ${w.c} coins`}</button></div>`; }).join('').replaceAll('Wearing it','In use')}</div></main>`; },
  book() { const tr=tricky(), list=draft.list ?? (H.list||[]).join(', ');
   return top_()+`<main class="page"><h1>Word book</h1><p>A word is mastered when it is spelled right on the first try two times in a row.</p>
+  <h2>My spells</h2><div class="known">${SPELLS.map((s,i)=>`<div class="${has(i)?'':'no'}">${has(i)?IC[s.k]:IC.lock}<span><b>${s.n}</b><br>${has(i)?`${s.t}, ${s.p+bonus('staff')} power${s.x?', '+s.x:''}`:lockText(i)}</span></div>`).join('')}</div>
   <h2>Words mastered</h2><div class="prog">${WORDS.map((g,i)=>{ const a=g.flat(), n=a.filter(x=>H.w[x.w]?.run>=2).length; return `<div><span>Grade ${i+1}, ${REALMS[i].name}</span><div class="m"><i style="width:${n/a.length*100}%"></i></div><b>${n} of ${a.length}</b></div>`; }).join('')}</div>
   <h2>Tricky words</h2>${tr.length?`<div class="chips">${tr.map(w=>`<span>${esc(w)}</span>`).join('')}</div><p style="margin-top:14px"><button class="btn go" ${act('duel','tricky')}>Practice these</button></p>`:'<p>None right now. Words that get missed twice in one turn will wait here for practice.</p>'}
   <h2>My own spelling list</h2><p>Grown-ups: type this week’s words from school, with commas or spaces between them.</p><p style="margin-top:8px"><textarea id="ls" rows="3" aria-label="My own spelling list" autocapitalize="off" spellcheck="true">${esc(list)}</textarea></p><p class="note" id="lsn" role="status"></p><button class="btn go" ${act('duel','list')}>Save and practice</button></main>`; },
@@ -400,7 +411,7 @@ const SCREENS = {
 function hud() { const n=$('#hud'); if (!n) return; n.innerHTML = `<div class="hrow"><div class="me">${hero(H)}<div><b>${esc(H.name)}, level ${H.lv}</b>${hearts()}<div class="xp" role="img" aria-label="${H.xp} of ${need(H.lv)} XP"><i style="width:${Math.min(100,H.xp/need(H.lv)*100)}%"></i></div></div></div>
   <span class="stat" aria-label="${H.coins} coins">${IC.coin}${H.coins}</span><span class="stat" aria-label="${pages()} of 3 pages">${svgWrap(W_SVG.page,'10 4 80 104').replace('<svg','<svg class="ic"')}${pages()}/3</span>
   <button ${act('drink')} aria-label="Drink a potion, ${H.potions} left" ${!H.potions||H.hp>=hmax()?'disabled':''}>${IC.potion}${H.potions}</button><button ${act('go','map')}>Map</button><button ${act('go','book')}>Words</button><button ${act('settings')} aria-label="Settings">${IC.gear}</button></div><div class="goal">${esc(quest()[0])}</div>`; }
-function toast(s) { const n=$('#toasts'); if (!n) return; const d=document.createElement('div'); d.textContent=s; n.append(d); while (n.children.length>3) n.firstChild.remove(); setTimeout(()=>d.remove(),4200); }
+function toast(s) { const n=$('#toasts'); if (!n) return; const d=document.createElement('div'); d.textContent=s; n.append(d); while (n.children.length>4) n.firstChild.remove(); setTimeout(()=>d.remove(),4200); }
 function talk(name, pic, lines, after) { D={name,pic,lines,i:0,after}; panel(); }
 function nextLine() { hush(); if (++D.i<D.lines.length) return panel(); const f=D.after; D=null; panel(); f?.(); hud(); }
 const clue = q => q.s ? esc(q.s).replace('~','<span class="gap" role="img" aria-label="blank"></span>') : 'Listen, then spell the word.';
@@ -409,15 +420,16 @@ function panel(cls) {
   const P=$('#panel'); if (!P) return; $('#stage').classList.toggle('talking',!!(B||D)); P.hidden=!(B||D); if (P.hidden) { P.innerHTML=''; return; }
   if (D) { P.innerHTML=`<div class="chat"><div class="face">${D.pic}</div><div role="status"><h2>${esc(D.name)}</h2><p>${esc(D.lines[D.i])}</p></div><div class="tools"><button class="btn alt" ${act('read')}>${IC.hear}Read to me</button><button class="btn go" ${act('line')}>${D.i<D.lines.length-1?'Next':'OK!'}</button></div></div>`; return; }
   const q=B.q; let h='';
-  if (B.phase==='pick') h = `<h2>Pick a spell</h2><div class="spells">${SPELLS.map((s,i)=>{ const no=i>=known(), rest=B.cool[i]>0; return `<button ${act('spell',i)} ${no||rest?'disabled':''}>${IC[s.k]}<b>${s.n}</b><small>${no?(i===1?'Beat 1 kind of monster':'Beat 3 kinds of monster'):rest?'Resting':`${B.pool?'':s.t+', '}${s.p+bonus('staff')} power`}</small></button>`; }).join('')}</div>
-    <div class="tools"><button class="btn alt" ${act('drink')} ${!H.potions||H.hp>=hmax()?'disabled':''}>${IC.potion}Potion (${H.potions})</button><button class="btn alt" ${act('leave')}>Step away</button></div>`;
+  if (B.phase==='pick') { const next=SPELLS.findIndex((s,i)=>i>2&&!has(i)), show=SPELLS.map((s,i)=>i).filter(i=>i<3||has(i)||i===next);
+    h = `<h2>Pick a spell</h2><div class="spells${show.length>3?' many':''}">${show.map(i=>{ const s=SPELLS[i], no=!has(i), rest=B.cool[i]>0; return `<button ${act('spell',i)} ${no||rest?'disabled':''}>${IC[s.k]}<b>${s.n}</b><small>${no?lockText(i):rest?'Resting':`${B.pool?'':s.t+', '}${s.p+bonus('staff')} power${s.x?', '+s.x:''}`}</small></button>`; }).join('')}</div>
+    <div class="tools"><button class="btn alt" ${act('drink')} ${!H.potions||H.hp>=hmax()?'disabled':''}>${IC.potion}Potion (${H.potions})</button><button class="btn alt" ${act('leave')}>Step away</button></div>`; }
   else if (B.phase==='spell') { const nx=q.slots.findIndex(s=>!s.c), full=q.slots.length&&nx<0;
     h = `<p class="clue" id="clue">${clue(q)}</p><div class="tools"><button class="btn alt" ${act('hear')}>${IC.hear}${prefs.flash?'See it':'Hear it'}</button>${prefs.flash?'':`<button class="btn alt" ${act('peek')} ${q.peeks?'':'disabled'} title="Shows the word for a moment. The spell gets half power.">${IC.peek}Peek (${q.peeks})</button>`}<button class="btn alt" ${act('hint')} ${B.hints?'':'disabled'}>${IC.hint}Hint (${B.hints})</button></div>
     <div class="slots">${q.slots.map((s,i)=>`<button class="slot${s.lock?' lock':''}${i===nx?' next':''}" ${act('slot',i)} aria-label="${s.c?'Letter '+s.c:'Empty space'}">${s.c}</button>`).join('')}${q.open&&nx<0?'<span class="slot next"></span>':''}</div><p class="note ${cls||''}" id="note" role="status">${B.msg||B.how||''}</p>
     ${q.keys?`<div class="keys">${['qwertyuiop','asdfghjkl','zxcvbnm'].map(r=>`<div>${[...r].map(c=>`<button ${act('key',c)}>${c}</button>`).join('')}</div>`).join('')}</div>`:`<div class="bank">${q.bank.map((b,i)=>`<button class="tile" ${act('tile',i)} ${b.used?'disabled':''}>${b.c}</button>`).join('')}</div>`}
     <div class="tools">${B.kind==='lock'?`<button class="btn alt" ${act('leave')}>Step away</button>`:''}<button class="btn alt" ${act('back')}>Erase</button><button class="btn go" ${act('cast')} ${full?'':'disabled'}>Cast the spell!</button></div>`; }
   else if (B.phase==='wait') h = `<p class="bigword">${q.w}</p><p class="note ok" role="status">${B.msg}</p>`;
-  else h = `<p class="note bad" role="status">The spell fizzled. It is spelled like this:</p><p class="bigword">${q.w}</p><p>Say each letter out loud. This word may come back!</p><div class="tools"><button class="btn alt" ${act('hear')}>${IC.hear}Hear it</button><button class="btn go" ${act('next')}>I’ve got it</button></div>`;
+  else h = `<p class="note bad" role="status">The spell fizzled. It is spelled like this:</p><p class="bigword">${q.w}</p><p>${B.safe?'The monster was frozen, so you lost no heart! ':''}Say each letter out loud. This word may come back!</p><div class="tools"><button class="btn alt" ${act('hear')}>${IC.hear}Hear it</button><button class="btn go" ${act('next')}>I’ve got it</button></div>`;
   P.innerHTML = `<div class="in">${h}</div>`;
 }
 function draw() { document.body.classList.toggle('play',view==='world'); app.innerHTML = SCREENS[view](); if (view==='world') { $('#stage').prepend(canvas); VW=0; size(); hud(); panel(); } }
@@ -473,7 +485,7 @@ document.addEventListener('keydown', e => {
   const onBtn = e.target.closest?.('button');
   if (D) { if ((e.key==='Enter'||e.key===' ') && !onBtn && !e.repeat) { e.preventDefault(); nextLine(); } return; }
   if (B) {
-    if (B.phase==='pick' && '123'.includes(e.key)) return pick(+e.key-1);
+    if (B.phase==='pick' && /^[1-8]$/.test(e.key)) return pick(+e.key-1);
     if (B.phase==='spell') { if (e.repeat && e.key!=='Backspace') return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); put(e.key.toLowerCase()); } else if (e.key==='Backspace') { e.preventDefault(); back(); } else if (e.key==='Enter' && !onBtn) { e.preventDefault(); cast(); } }
     else if (B.phase==='learn' && e.key==='Enter' && !onBtn) { e.preventDefault(); next(); }
     return; }
