@@ -132,3 +132,4 @@ fieldset[hidden]{display:none}
 .spells.many{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.spells.many button{padding:8px 6px}.spells.many .ic{width:36px;height:36px}.spells.many b{font-size:18px}
 .known{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.known>div{display:flex;gap:12px;align-items:center;background:var(--deep);color:#fff;border-radius:14px;padding:10px 14px;line-height:1.3}.known .ic{width:40px;height:40px}.known .no{background:#fff;color:var(--ink)}
 @media(max-width:600px){.spells.many{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.spells.many button{grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;justify-items:start;align-content:center;text-align:left;padding:6px 8px;row-gap:0}.spells.many .ic{width:32px;height:32px;grid-row:1/3;align-self:center}.spells.many b{font-size:16px}.spells.many small{font-size:13px;line-height:1.2}}
+.trip .btn{white-space:nowrap}

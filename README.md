@@ -1,6 +1,6 @@
 # Spellcaster Quest
 
-A top-down wizard adventure that teaches spelling to kids in grades 1 to 5. Walk through five storybook realms, help villagers, find lost pages, and spell words to mend bridges, open chests and face dragons.
+A top-down wizard adventure that teaches spelling to kids in grades 1 to 5. Walk through ten storybook worlds and an endless tower, help villagers, find lost pages, and spell words to mend bridges, open chests and face dragons.
 
 **Play it:** https://jeremyeguenther.github.io/spellcaster-quest/
 
@@ -23,5 +23,5 @@ Plain HTML, CSS and JavaScript with no build step. Open `index.html` to run it.
 | `words.js` | The word lists: grade, then difficulty, as `word\|sentence with ~ for the word` |
 | `world.js` | The realm maps and quest text |
 | `art.js` | All the pictures, drawn as SVG |
-| `transfer.js` | Packs a wizard into a transfer code. Raise `CODE_V` if you change `words.js` |
+| `transfer.js` | Packs a wizard into a transfer code. Raise `CODE_V` if you remove or reorder words in `words.js` |
 | `game.js` | Rules, movement, spelling and screens |

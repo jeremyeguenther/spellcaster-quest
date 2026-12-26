@@ -1,4 +1,5 @@
 // Word lists: WORDS[grade 0-4][tier 0-2] = "word|sentence", with ~ standing for the word.
+// In each tier the first 14 words belong to that grade's first world and the rest (MORE, below) to its second.
 const WORDS = [
 [`cat|The ~ sat on my lap.
 dog|My ~ can dig a hole.
@@ -211,3 +212,217 @@ exaggerate|Don't ~ the size of the fish you caught.
 pronunciation|Listen to the ~ of the new word.
 extraordinary|The wizard had ~ powers.`]
 ].map(g => g.map(t => t.split('\n').map(l => { const [w, s] = l.split('|'); return {w, s}; })));
+
+const MORE = [
+[`fox|The red ~ ran into the woods.
+box|My toys are in a ~.
+hen|The ~ sat on her eggs.
+top|He is at the ~ of the hill.
+wet|The rain got me ~.
+six|A bug has ~ legs.
+mud|The pig rolls in the ~.
+hop|A bunny can ~.
+ten|I have ~ toes.
+fan|The ~ keeps me cool.
+log|A frog sat on a ~.
+van|We ride in a big ~.
+pop|I can ~ the bubble.
+zip|Please ~ up your coat.`,
+`flag|The ~ waves in the wind.
+crab|A ~ has two big claws.
+sled|We ride the ~ on the snow.
+clap|I ~ my hands.
+swim|Fish can ~ all day.
+tent|We sleep in a ~ at camp.
+lamp|Turn on the ~ so I can see.
+bath|I take a ~ to get clean.
+bell|The ~ rings at school.
+sock|I lost one ~.
+wish|Make a ~ on a star.
+lunch|I eat ~ at noon.
+truck|The big ~ is loud.
+spot|My dog has a black ~.`,
+`game|We play a fun ~.
+nose|I smell with my ~.
+kite|My ~ flies up in the sky.
+snow|The ~ is cold and white.
+boat|The ~ floats on the lake.
+feet|I put socks on my ~.
+star|I see a ~ in the night sky.
+bird|The ~ sings in the tree.
+good|That was a ~ book.
+look|Please ~ at my picture.
+your|Is this ~ hat?
+some|May I have ~ milk?
+what|I know ~ you said.
+were|We ~ at the park.`],
+[`street|We live on a quiet ~.
+spring|Flowers bloom in the ~.
+plate|Put the food on your ~.
+shell|I found a ~ on the beach.
+sheep|The ~ has soft wool.
+teeth|Brush your ~ before bed.
+wheel|The bike has a flat ~.
+brave|The ~ knight was not afraid.
+drink|I ~ water when I am hot.
+grass|The cow eats green ~.
+cheese|The mouse ate the ~.
+sweet|Candy tastes ~.
+frost|There is ~ on the window.
+globe|The ~ shows the whole world.`,
+`paper|Draw a picture on the ~.
+tiger|The ~ has orange and black stripes.
+rabbit|The ~ has long ears.
+kitten|A baby cat is a ~.
+sister|My ~ and I share a room.
+dollar|The toy costs one ~.
+mitten|I lost one ~ in the snow.
+round|A ball is ~.
+house|Our ~ has a red door.
+found|I ~ my lost shoe.
+cookie|I ate a warm ~.
+letter|I got a ~ in the mail.
+sunny|It is a bright and ~ day.
+river|The boat went down the ~.`,
+`would|I ~ like some help, please.
+should|You ~ wear a coat today.
+their|The kids put on ~ boots.
+other|Where is my ~ glove?
+after|We play ~ lunch.
+listen|Please ~ to the story.
+pretty|What a ~ flower!
+money|I save my ~ in a jar.
+never|I have ~ seen a real dragon.
+today|We are going to the zoo ~.
+friday|The last day of the school week is ~.
+laugh|Funny jokes make me ~.
+eight|A spider has ~ legs.
+climb|I can ~ to the top of the tree.`],
+[`desert|A camel can live in the hot ~.
+market|We buy fruit at the ~.
+silver|The knight had a ~ sword.
+candle|Blow out the ~ on the cake.
+tunnel|The train went into a dark ~.
+puzzle|This ~ has one hundred pieces.
+saddle|Put the ~ on the horse.
+insect|An ant is a small ~.
+helmet|Wear a ~ when you ride a bike.
+camel|The ~ has a hump on its back.
+lemon|A ~ tastes sour.
+shadow|My ~ follows me on sunny days.
+pocket|I keep a coin in my ~.
+bottle|The ~ is full of water.`,
+`strange|I heard a ~ noise in the attic.
+playground|We slide and swing at the ~.
+sentence|Every ~ starts with a capital letter.
+weight|The scale shows the ~ of the box.
+carried|I ~ the heavy bag home.
+stopped|The bus ~ at the corner.
+sandwich|I ate a cheese ~ for lunch.
+airplane|The ~ flew above the clouds.
+birthday|I got a new bike for my ~.
+square|A ~ has four equal sides.
+wrong|I went the ~ way and got lost.
+stretch|I ~ my arms when I wake up.
+footprint|The bear left a ~ in the sand.
+thirsty|I drink water when I am ~.`,
+`usually|I ~ walk to school.
+caterpillar|The ~ turned into a butterfly.
+country|Canada is a large ~.
+finally|We ~ reached the top of the hill.
+heard|I ~ an owl last night.
+piece|May I have a ~ of pie?
+trouble|The puppy got into ~ for eating my shoe.
+question|Raise your hand to ask a ~.
+sincerely|I ended the letter with "~, Sam."
+grocery|We buy milk at the ~ store.
+quiet|Please be ~ in the library.
+quite|The soup is ~ hot.
+guess|Can you ~ my secret number?
+mystery|The missing cookie was a ~.`],
+[`monument|The stone ~ honors a hero.
+cottage|The old woman lived in a tiny ~.
+gigantic|The giant left ~ footprints.
+whisper|We ~ when the baby is asleep.
+lantern|The ~ lit up the dark path.
+thunder|I heard ~ after the lightning flashed.
+vanish|The ghost seemed to ~ into thin air.
+swallow|Chew your food before you ~.
+shallow|The water is ~ enough to stand in.
+reptile|A lizard is a kind of ~.
+costume|I wore a pirate ~ to the party.
+ladder|Climb the ~ to reach the roof.
+mosquito|A ~ bit me on the arm.
+complete|I need one more card to ~ my set.`,
+`decorate|We ~ the tree with lights.
+surround|Tall trees ~ the lake.
+frighten|Loud noises ~ my dog.
+bicycle|I ride my ~ to school.
+gentle|Be ~ with the baby chick.
+ingredients|Flour and eggs are ~ in a cake.
+sensible|Wearing boots in the rain is ~.
+courage|It takes ~ to try something new.
+photograph|She took a ~ of the sunset.
+popular|Soccer is a very ~ sport.
+rescue|The firefighters came to ~ the cat.
+difference|Can you spot the ~ between the two pictures?
+skeleton|Your ~ is made of bones.
+exciting|The roller coaster was ~.`,
+`february|Valentine's Day is in ~.
+wednesday|The middle of the school week is ~.
+straight|Draw a ~ line with your ruler.
+thorough|The detective did a ~ search of the room.
+beginning|The hero was lost at the ~ of the story.
+height|The doctor measured my ~.
+guard|A tall ~ stood by the palace door.
+neighborhood|Everyone in our ~ came to the picnic.
+exhausted|After the long hike, we were ~.
+awkward|There was an ~ silence after the bad joke.
+sword|The knight pulled the ~ from the stone.
+stomach|My ~ growls when I am hungry.
+soldier|The ~ marched in the parade.
+vacation|We went to the beach on our summer ~.`],
+[`mechanic|The ~ fixed the car's engine.
+machinery|The factory is full of noisy ~.
+invention|The light bulb was a brilliant ~.
+hesitate|Do not ~ to ask for help.
+fortunate|We were ~ to find shelter before the storm.
+atmosphere|Earth's ~ is made of air.
+instrument|The violin is a string ~.
+transparent|Clean glass is ~.
+satellite|The ~ orbits high above the planet.
+navigate|Sailors used the stars to ~.
+fragile|Handle the ~ vase with care.
+persuade|I tried to ~ Dad to get a puppy.
+gravity|We stay on the ground because of ~.
+adjustment|A tiny ~ made the clock run on time.`,
+`definitely|I will ~ be at your party.
+privilege|Staying up late is a special ~.
+curiosity|Her ~ led her to open the old trunk.
+competition|Our team won the math ~.
+appreciate|I ~ your help with my project.
+independent|The colonies wanted to be ~ from Britain.
+interrupt|Please don't ~ while I am speaking.
+marvelous|The fireworks were a ~ sight.
+opportunity|The trip was a great ~ to learn.
+sufficient|We have ~ food for the whole week.
+recognize|I didn't ~ you in that mask.
+schedule|The bus ~ shows when it arrives.
+exhibition|The museum opened a new ~ about robots.
+architect|The ~ designed a tall building.`,
+`conscious|He was ~ of a noise behind him.
+maneuver|The pilot made a difficult ~ to land safely.
+miniature|She built a ~ train that fits in one hand.
+miscellaneous|The drawer was full of ~ items.
+silhouette|I saw the ~ of a cat in the window.
+questionnaire|Please fill out the ~ about our school.
+bureau|She keeps her clothes in a ~.
+nuisance|The buzzing fly was a ~.
+persistent|The ~ inventor tried a hundred times.
+sophisticated|The robot had a ~ computer brain.
+enthusiastic|The ~ crowd cheered loudly.
+unnecessary|An umbrella is ~ on a sunny day.
+lieutenant|The ~ gave orders to the troops.
+hypothesis|The scientist tested her ~ with an experiment.`]
+];
+MORE.forEach((g,i) => g.forEach((t,j) => t.split('\n').forEach(l => { const [w,s]=l.split('|'); WORDS[i][j].push({w, s}); })));

@@ -92,13 +92,18 @@ const lockText = i => i===1?'Beat 1 kind of monster':i===2?'Beat 3 kinds of mons
 const WARES = [
  {k:'oak',slot:'staff',n:'Oak staff',d:'Your first staff',c:0,v:0},{k:'crystal',slot:'staff',n:'Crystal staff',d:'+1 spell power',c:60,v:1},{k:'phoenix',slot:'staff',n:'Phoenix staff',d:'+2 spell power',c:180,v:2},{k:'star',slot:'staff',n:'Star staff',d:'+3 spell power',c:400,v:3},
  {k:'plain',slot:'hat',n:'Pointy hat',d:'A classic',c:0,v:0},{k:'crown',slot:'hat',n:'Crown hat',d:'+1 heart',c:80,v:1},{k:'moon',slot:'hat',n:'Moon hat',d:'+2 hearts',c:220,v:2},
- {k:'owl',slot:'pet',n:'Owl friend',d:'+1 hint in each battle',c:70,v:1},{k:'cat',slot:'pet',n:'Cat friend',d:'+2 hints in each battle',c:160,v:2},{k:'drake',slot:'pet',n:'Baby dragon',d:'+3 hints in each battle',c:350,v:3}];
+ {k:'owl',slot:'pet',n:'Owl friend',d:'+1 hint in each battle',c:70,v:1},{k:'cat',slot:'pet',n:'Cat friend',d:'+2 hints in each battle',c:160,v:2},{k:'drake',slot:'pet',n:'Baby dragon',d:'+3 hints in each battle',c:350,v:3},
+ // newer things go at the end: transfer codes store them by place in this list
+ {k:'wyrm',slot:'staff',n:'Dragon staff',d:'+4 spell power',c:650,v:4},{k:'galaxy',slot:'staff',n:'Galaxy staff',d:'+5 spell power',c:1000,v:5},{k:'helm',slot:'hat',n:'Dragon hat',d:'+3 hearts',c:450,v:3},{k:'galaxy2',slot:'hat',n:'Galaxy hat',d:'+4 hearts',c:800,v:4},
+ {k:'fox',slot:'pet',n:'Fox friend',d:'+4 hints in each battle',c:600,v:4},{k:'uni',slot:'pet',n:'Unicorn',d:'+5 hints in each battle',c:950,v:5}];
 const RANKS = ['Apprentice','Spark Mage','Rune Reader','Spellwright','Storm Mage','High Wizard','Archmage','Grand Archmage'];
 const rank = h => RANKS[Math.min(7, Math.floor((h.lv-1)/2))];
 const bonus = s => WARES.find(w => w.k===H[s])?.v || 0;
 const need = lv => 20+lv*12;
 const wins = () => Object.keys(H.stars).length;
-const realmOpen = g => g<=H.start || !!H.stars[(g-1)+'-4'];
+const beaten = g => !!H.stars[g+'-4'];
+const realmOpen = g => g==='t' ? REALMS.some((r,i)=>beaten(i)) : g>4 ? g-5<H.start || beaten(g-5) : g<=H.start || beaten(g-1);
+const nextRealm = g => { const i=PLAY.indexOf(g), o=PLAY.slice(i+1).concat(PLAY.slice(0,i)).filter(x=>gradeOf(x)>=H.start); return o.find(x=>realmOpen(x)&&!beaten(x)) ?? 't'; };
 const known = () => H.start>0 || wins()>=3 ? 3 : wins()>=1 ? 2 : 1;
 const tricky = () => Object.keys(H.w).filter(w => H.w[w].m && H.w[w].run<2);
 const ALL = {}; WORDS.forEach((g,i) => g.forEach((t,j) => t.forEach(x => ALL[x.w]={...x,g:i,r:j})));
@@ -115,40 +120,49 @@ let fx = [], cam = {x:0,y:0,lift:0}, T = 48, toastT = 0;
 const canvas = document.createElement('canvas'); canvas.id='world'; const cx = canvas.getContext('2d');
 
 function enter(g, fresh) {
-  hush(); B=null; D=null; H.realm=g; H.world=H.world||{}; S=H.world[g]=H.world[g]||{met:false,side:0,page:false,guard:false,gates:{},got:{}};
-  H.hp = Math.min(H.hp||hmax(), hmax()); W = buildWorld(g);
-  W.ents = W.ents.filter(e => !(e.k==='coin'&&S.got[e.id]) && !(e.k==='item'&&S.side>=2) && !(e.id==='guard'&&S.guard) && !(e.id==='dragon'&&H.stars[g+'-4']));
+  hush(); B=null; D=null; H.realm=g; H.world=H.world||{}; const tw=g==='t', floor=tw?(H.tower=H.tower||1):0;
+  if (tw && H.world.t?.floor!==floor) delete H.world.t;
+  S=H.world[g]=H.world[g]||{met:tw,side:0,page:false,guard:false,gates:{},got:{},...(tw?{floor}:{})};
+  H.hp = Math.min(H.hp||hmax(), hmax()); W = tw ? buildWorld(TOWER_LOOK[(floor-1)%10],floor) : buildWorld(g); W.grade = tw ? Math.min(4,H.start+Math.floor((floor-1)/3)) : gradeOf(g);
+  W.ents = W.ents.filter(e => !(e.k==='coin'&&S.got[e.id]) && !(e.k==='item'&&S.side>=2) && !(e.id==='guard'&&S.guard) && !(e.id==='dragon'&&won()));
   W.ents.forEach(e => { e.fx=e.x; e.fy=e.y; e.next=now()+hash(e.x,e.y)*2000; e.calm=0; });
-  if (H.stars[g+'-4']) addPortal();
+  if (won()) addPortal();
   const p = !fresh && S.pos && W.isF(...S.pos) && !entAt(...S.pos) ? S.pos : W.start; put_(p[0],p[1]); cam.x=me.fx; cam.y=me.fy;
-  path=[]; held=[]; fx=[]; view='world'; draw(); save(); toast(REALMS[g].name);
+  path=[]; held=[]; fx=[]; view='world'; draw(); save(); toast(tw?`Tower floor ${floor}`:REALMS[g].name);
+  if (!H.news) { H.news=2; save(); if (wins()>4) talk('Your owl', svgWrap(PETS.owl,'-4 -4 58 58'), [`Whoo! Big news, ${H.name}! Five new worlds have appeared.`, 'There is also an endless tower to climb. Open the Map to visit them!']); }
 }
+const won = () => W.floor ? !!S.won : beaten(W.g);
+const lit = () => ['s0','s1','s2'].filter(k=>S.got[k]).length;
 const put_ = (x,y) => Object.assign(me,{x,y,fx:x,fy:y,go:null});
 const addPortal = () => { const n=W.N[6]; W.ents.push({k:'portal',x:n.x,y:n.y,fx:n.x,fy:n.y}); };
-const pages = () => (S.side===3)+S.page+S.guard;
+const pages = () => W.floor ? lit() : (S.side===3)+S.page+S.guard+(W.need>3&&lit()===3);
+const stoneGoal = () => [`Light the rune stones: ${lit()} of 3`, find(e=>e.k==='stone'&&!S.got[e.id])];
 const shut = id => !S.gates[id];
 function entAt(x,y) { return W.ents.find(e => e.k==='gate' ? shut(e.id)&&e.cells.some(c=>c[0]===x&&c[1]===y) : e.k==='coin' ? false : e.y===y&&(e.x===x||(e.wide&&e.x+1===x))); }
 const find = f => W.ents.find(f);
 
 // What to do next, and where: drives the quest line and the arrow.
 function quest() {
-  const t=TALE[W.g], npc=w=>find(e=>e.who===w);
+  const t=TALE[W.g], npc=w=>find(e=>e.who===w), portal=()=>['Step into the portal', find(e=>e.k==='portal')];
+  if (W.floor) { const [s,e]=stoneGoal(); if (lit()<3) return e.n===3&&shut('a') ? ['Fix the broken bridge', W.gates.a] : [s,e];
+    return shut('d') ? ['Open the tower gate', W.gates.d] : !won() ? [`Beat ${REALMS[W.g].foes[find(e=>e.id==='dragon').s][1]}!`, find(e=>e.id==='dragon')] : portal(); }
   if (!S.met) return [`Talk to ${t.elder}`, npc('elder')];
   if (S.side===0) return [`${t.side} needs help`, npc('side')];
   if (S.side===1) return [`Find the ${t.it}`, find(e=>e.k==='item')];
   if (S.side===2) return [`Take the ${t.it} to ${t.side}`, npc('side')];
   if (!S.page) return shut('a') ? ['Fix the broken bridge', W.gates.a] : ['Open the chest with a lost page', find(e=>e.id==='page')];
+  if (W.need>3 && lit()<3) return stoneGoal();
   if (!S.guard) return [`Win the page from ${REALMS[W.g].foes[3][1]}`, find(e=>e.id==='guard')];
   if (shut('d')) return ['Open the dragon’s gate', W.gates.d];
-  if (!H.stars[W.g+'-4']) return [`Face ${t.dragon}!`, find(e=>e.id==='dragon')];
-  return [W.g<4?'Step into the portal':'You saved the Great Spellbook!', W.g<4?find(e=>e.k==='portal'):null];
+  if (!won()) return [`Face ${t.dragon}!`, find(e=>e.id==='dragon')];
+  return portal();
 }
 
 function interact(e) {
   path=[]; goalEnt=null; held=[]; const t=TALE[W.g], art=w=>folk(W.g,w);
   if (e.k==='npc' && e.who==='elder') {
-    if (!S.met) return talk(t.elder, art('elder'), [`Welcome to ${t.place}, ${H.name}!`, `The dragon ${t.dragon} gobbled up our words. Three pages of the Great Spellbook are lost.`, 'Find all three pages. They will open the dragon’s gate.', `Start with ${t.side}, here in the village. Follow the gold arrow!`], () => { S.met=true; save(); });
-    return talk(t.elder, art('elder'), [H.stars[W.g+'-4'] ? 'You beat the dragon! You are a hero to us all.' : `You have ${pages()} of 3 pages. Next: ${quest()[0]}.`, 'If you get hurt, drink from the fountain.']);
+    if (!S.met) return talk(t.elder, art('elder'), [`Welcome to ${t.place}, ${H.name}!`, ...(W.set?[`The dragon ${t.dragon} tore up the Lost Storybook! Four of its pages are missing.`, 'Find all four pages. One will appear when you light the 3 rune stones.']:[`The dragon ${t.dragon} gobbled up our words. Three pages of the Great Spellbook are lost.`, 'Find all three pages. They will open the dragon’s gate.']), `Start with ${t.side}, here in the village. Follow the gold arrow!`], () => { S.met=true; save(); });
+    return talk(t.elder, art('elder'), [won() ? 'You beat the dragon! You are a hero to us all.' : `You have ${pages()} of ${W.need} pages. Next: ${quest()[0]}.`, 'If you get hurt, drink from the fountain.']);
   }
   if (e.k==='npc' && e.who==='shop') return go('shop');
   if (e.k==='npc') {
@@ -159,24 +173,26 @@ function interact(e) {
   }
   if (e.k==='fountain') { H.hp=hmax(); sfx('buy'); save(); hud(); return toast('Splash! Your hearts are full.'); }
   if (e.k==='item') { W.ents.splice(W.ents.indexOf(e),1); S.side=2; sfx('win'); save(); hud(); return toast(`You found the ${t.it}!`); }
-  if (e.k==='portal') { if (W.g<4) return enter(W.g+1); return talk('Your owl', svgWrap(PETS.owl,'-4 -4 58 58'), ['Every page is back where it belongs. You can still explore, or visit any realm from the map.']); }
+  if (e.k==='portal') { if (W.floor) { H.tower=W.floor+1; return enter('t'); } return enter(nextRealm(W.g), true); }
+  if (e.k==='stone') { if (S.got[e.id]) return toast('This stone is glowing.');
+    return startLock(e, e.i, 2, 'Spell the word to light the rune stone!', () => { S.got[e.id]=1; if (lit()<3) toast(`The stone glows! ${lit()} of 3`); else if (W.floor) toast('All 3 stones glow! Go to the tower gate.'); else gotPage(); }); }
   if (e.k==='gate') {
-    if (e.id==='d' && pages()<3) return talk('The dragon’s gate', svgWrap(W_SVG.gate), [`The gate is sealed. It needs 3 lost pages. You have ${pages()}.`]);
-    const how = {a:'Spell the word to mend the bridge!',b:'Spell the word to melt the thorns!',d:'The pages glow! Spell the word to open the gate.'}[e.id];
-    return startLock(e, e.id==='b'?2:1, e.id==='a'?1:2, how, () => { S.gates[e.id]=1; toast({a:'The bridge is fixed!',b:'The thorns are gone!',d:'The dragon’s gate is open!'}[e.id]); });
+    if (e.id==='d' && pages()<W.need) return talk(W.floor?'The tower gate':'The dragon’s gate', svgWrap(W_SVG.gate), [`The gate is sealed. It needs ${W.need} ${W.floor?'glowing rune stones':'lost pages'}. You have ${pages()}.`]);
+    const how = {a:'Spell the word to mend the bridge!',b:'Spell the word to melt the thorns!',d:'The gate shimmers! Spell the word to open it.'}[e.id];
+    return startLock(e, e.id==='b'?2:1, e.id==='a'?1:2, how, () => { S.gates[e.id]=1; toast({a:'The bridge is fixed!',b:'The thorns are gone!',d:'The gate is open!'}[e.id]); });
   }
   if (e.k==='chest') { if (S.got[e.id]) return toast('This chest is empty.');
     return startLock(e, e.id==='secret'?2:e.id==='page'?1:0, 1, 'Spell the word to open the chest!', () => { S.got[e.id]=1;
-      if (e.id==='page') { S.page=true; gotPage(); } else { const c=(e.id==='secret'?40:15)+W.g*5; H.coins+=c; const p=e.id==='secret'&&H.potions<5; if (p) H.potions++; toast(`You found ${c} coins${p?' and a potion':''}!`); } }); }
+      if (e.id==='page') { S.page=true; gotPage(); } else { const c=(e.id==='secret'?40:15)+W.grade*5; H.coins+=c; const p=e.id==='secret'&&H.potions<5; if (p) H.potions++; toast(`You found ${c} coins${p?' and a potion':''}!`); } }); }
   if (e.k==='foe') return startFoe(e);
 }
-const gotPage = () => { hud(); toast(pages()===3 ? 'That is all 3 pages! Go to the dragon’s gate.' : `You got a lost page! ${pages()} of 3`); };
+const gotPage = () => { hud(); toast(pages()===W.need ? `That is all ${W.need} pages! Go to the dragon’s gate.` : `You got a lost page! ${pages()} of ${W.need}`); };
 
 // ---------- moving ----------
 const DIRS = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 const busy = () => view!=='world' || B || D || document.querySelector('dialog[open]');
 function route(tx,ty) { // breadth-first; the last cell may be something to bump into
-  const from=me.go||[me.x,me.y], key=(x,y)=>y*MW+x, prev=new Map([[key(...from),-1]]), q=[from];
+  const from=me.go||[me.x,me.y], MW=W.w, key=(x,y)=>y*MW+x, prev=new Map([[key(...from),-1]]), q=[from];
   while (q.length) { const [x,y]=q.shift(); if (x===tx&&y===ty) { const out=[]; let k=key(x,y); while (prev.get(k)!==-1) { out.unshift([k%MW,Math.floor(k/MW)]); k=prev.get(k); } return out; }
     for (const [dx,dy] of Object.values(DIRS)) { const X=x+dx,Y=y+dy,k=key(X,Y); if (prev.has(k)||!W.isF(X,Y)||(entAt(X,Y)&&!(X===tx&&Y===ty))) continue; prev.set(k,key(x,y)); q.push([X,Y]); } }
   return null;
@@ -215,9 +231,9 @@ function arrive() { S.pos=[me.x,me.y]; const i=W.ents.findIndex(e=>e.k==='coin'&
   if (i>=0) { S.got[W.ents[i].id]=1; W.ents.splice(i,1); H.coins+=2; sfx('buy'); fx.push({t:'pop',s:'+2',x:me.x,y:me.y,at:now(),c:'#ffd23f'}); store(); hud(); } }
 
 // ---------- spelling moments ----------
-const blank = o => ({g:W.g,s:0,pool:null,cool:SPELLS.map(()=>0),used:[],again:[],turn:0,miss:0,streak:0,hints:1+bonus('pet'),phase:'pick',q:null,msg:'',...o});
+const blank = o => ({g:W.grade,set:W.set,s:0,pool:null,cool:SPELLS.map(()=>0),used:[],again:[],turn:0,miss:0,streak:0,hints:1+bonus('pet'),phase:'pick',q:null,msg:'',...o});
 function startFoe(e, pool) {
-  const mmax = pool ? Math.min(8,pool.length)*3 : [4,6,7,10,18][e.s]+W.g*2; me.flip=e.fx<me.fx; me.dir='down';
+  const mmax = pool ? Math.min(8,pool.length)*3 : [4,6,7,10,18][e.s]+W.grade*2+(W.set===1?3:0)+Math.min(24,W.floor); me.flip=e.fx<me.fx; me.dir='down';
   B = blank({kind:'foe',ent:e,s:e.s,pool:pool||null,mhp:mmax,mmax,name:pool?'Practice Golem':REALMS[W.g].foes[e.s][1]}); sfx('hit'); panel();
 }
 function startLock(e, r, s, how, win) { B = blank({kind:'lock',ent:e,s,r,how,win}); ask(r); }
@@ -225,7 +241,7 @@ function ask(r, sp=0) { B.turn++; const w=chooseWord(r); B.used.push(w); B.q=mak
 function chooseWord(r) {
   const due = B.again.find(a => a.at<=B.turn && (B.pool || a.r===r));
   if (due) { B.again.splice(B.again.indexOf(due),1); return due.w; }
-  let list = B.pool || (r===3 ? WORDS[Math.min(4,B.g+1)][B.g<4?1:2] : WORDS[B.g][r]).map(x => x.w);
+  let list = B.pool || (r===3 ? WORDS[Math.min(4,B.g+1)][B.g<4?1:2] : B.set===2 ? WORDS[B.g][r] : B.set ? WORDS[B.g][r].slice(14) : WORDS[B.g][r].slice(0,14)).map(x => x.w);
   let fresh = list.filter(w => !B.used.includes(w)); if (!fresh.length) { B.used = B.used.filter(w => !list.includes(w)); fresh = list; }
   const tr = tricky().filter(w => fresh.includes(w)); if (tr.length && Math.random()<.5) return tr[rnd(tr.length)];
   const seen = w => { const x=H.w[w]; return x ? x.c+x.m : 0; }, low = Math.min(...fresh.map(seen));
@@ -233,7 +249,7 @@ function chooseWord(r) {
 }
 // Difficulty d climbs with realm, stage and spell, and drifts with how the child is doing.
 function makeQ(w, r) {
-  const d = (B.pool ? topGrade()*5+1 : B.g*5+B.s) + (r>=2?1:0) + H.adapt, L = w.length;
+  const d = (B.pool ? topGrade()*5+1 : B.g*5+B.s+(B.set?2:0)) + (r>=2?1:0) + H.adapt, L = w.length;
   const q = {w, s:ALL[w]?.s||'', r, tries:0, peek:false, peeks:3, keys:d>=12, open:d>=22, slots:[], bank:[], done:false};
   let give = [];
   if (d<=1) { const order = [...w].map((c,i)=>i).sort((a,b) => ('aeiou'.includes(w[b])?1:0)-('aeiou'.includes(w[a])?1:0) || a-b); give = order.slice(d<=0?Math.max(1,Math.floor(L/3)):Math.ceil(L/2)); }
@@ -300,18 +316,19 @@ async function cast() {
 }
 function next() { if (B.phase!=='learn') return; hush();
   if (B.kind==='lock') return ask(B.r);
-  if (H.hp<=0) { H.hp=hmax(); B=null; W.ents=W.ents.filter(e=>!e.temp); put_(...W.start); S.pos=W.start; save(); return talk('Your owl', svgWrap(PETS.owl,'-4 -4 58 58'), ['Whoo! That was close. I flew you back to the village.', 'Your hearts are full again. You learned new words, so you will be stronger now!']); }
+  if (H.hp<=0) { H.hp=hmax(); B=null; W.ents=W.ents.filter(e=>!e.temp); put_(...W.start); S.pos=W.start; save(); return talk('Your owl', svgWrap(PETS.owl,'-4 -4 58 58'), ['Whoo! That was close. I flew you back to safety.', 'Your hearts are full again. You learned new words, so you will be stronger now!']); }
   B.phase='pick'; B.msg=''; panel(); }
 function leave() { hush(); const e=B.ent; e.calm=now()+7000; W.ents=W.ents.filter(e=>!e.temp); B=null; panel(); hud(); }
 function drink() { if (!H.potions || H.hp>=hmax()) return; H.potions--; H.hp=Math.min(hmax(),H.hp+2); sfx('buy'); save(); hud(); if (B) panel(); }
 function levelUp(before=mySpells()) { let up=false; while (H.xp>=need(H.lv)) { H.xp-=need(H.lv); H.lv++; up=true; } const n=[]; if (up) { H.hp=hmax(); n.push(`Level ${H.lv}! You are a ${rank(H)}. Your hearts are full.`); } SPELLS.forEach((s,i) => { if (has(i) && !before[i]) n.push(`You learned a new spell: ${s.n}!`); }); n.forEach(toast); return n; }
 function beat() {
-  const e=B.ent, g=W.g, name=B.name, st=B.miss===0?3:B.miss<=2?2:1, before=mySpells(), pool=B.pool, c=pool?8:4+g*2+e.s*3+(e.s===4?30:0);
+  const e=B.ent, g=W.g, gr=W.grade, name=B.name, st=B.miss===0?3:B.miss<=2?2:1, before=mySpells(), pool=B.pool, c=pool?8:4+gr*2+e.s*3+(e.s===4?30:0)+(W.floor&&e.id?10:0);
   W.ents.splice(W.ents.indexOf(e),1); fx.push({t:'burst',x:e.fx,y:e.fy-.5,at:now(),big:1}); H.coins+=c; B=null; sfx('win');
-  if (!pool) { const k=g+'-'+e.s; H.stars[k]=Math.max(H.stars[k]||0,st); }
+  if (!pool && !W.floor) { const k=g+'-'+e.s; H.stars[k]=Math.max(H.stars[k]||0,st); }
   toast(`${name} is beaten! You got ${c} coins.`); levelUp(before);
   if (e.id==='guard') { S.guard=true; gotPage(); }
-  if (e.id==='dragon') { addPortal(); save(); panel(); hud(); return talk(TALE[g].dragon, foe(g,4), ['Ouch! Fine, take your words back. They tickled my tummy anyway.', g<4?`A portal to ${REALMS[g+1].name} is open!`:`You did it, ${H.name}! The Great Spellbook is whole again, and you are its greatest wizard!`]); }
+  if (W.floor && e.id==='dragon') { S.won=true; addPortal(); toast(`Floor ${W.floor} is clear! The portal goes up.`); }
+  else if (e.id==='dragon') { const nx=nextRealm(g); addPortal(); save(); panel(); hud(); return talk(TALE[g].dragon, foe(g,4), [g>4?'Oh, bother! You can have the pages. I only wanted someone to read me a story.':'Ouch! Fine, take your words back. They tickled my tummy anyway.', ...(REALMS.every((r,i)=>gradeOf(i)<H.start||beaten(i))?[`You did it, ${H.name}! Every book is whole again, and you are the greatest wizard of all!`]:[]), nx==='t'?'A portal to the Endless Tower is open. How high can you climb?':`A portal to ${REALMS[nx].name} is open!`]); }
   save(); panel(); hud();
 }
 
@@ -343,7 +360,7 @@ function paint(t) {
   cx.strokeStyle=land.shore; cx.lineWidth=3; cx.lineCap='round';
   for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) { const c=W.cell(x,y), h=hash(x,y,3);
     if (c===3 && h<.3) { const s=still?0:Math.sin(t/700+h*40)*4; cx.beginPath(); cx.moveTo(X(x+.25)+s,Y(y+.5)); cx.quadraticCurveTo(X(x+.4)+s,Y(y+.38),X(x+.6)+s,Y(y+.5)); cx.stroke(); }
-    if (c===1 && h<.34 && !river(x,y)) { const px=X(x+.2+h*1.7),py=Y(y+.3+hash(x,y,4)*.4); if (h<.12) { cx.fillStyle=['#fff','#ffd9ec','#ff8f6b','#ffb03a','#fff3b0'][g]; for (let i=0;i<4;i++) { cx.beginPath(); cx.arc(px+Math.cos(i*1.57)*T*.06,py+Math.sin(i*1.57)*T*.06,T*.05,0,7); cx.fill(); } cx.fillStyle='#ffd23f'; cx.beginPath(); cx.arc(px,py,T*.04,0,7); cx.fill(); }
+    if (c===1 && h<.34 && !river(x,y)) { const px=X(x+.2+h*1.7),py=Y(y+.3+hash(x,y,4)*.4); if (h<.12) { cx.fillStyle=['#fff','#ffd9ec','#ff8f6b','#ffb03a','#fff3b0','#fff','#a9d4ee','#ff8f6b','#d9c4ff','#ff8a5c'][g]; for (let i=0;i<4;i++) { cx.beginPath(); cx.arc(px+Math.cos(i*1.57)*T*.06,py+Math.sin(i*1.57)*T*.06,T*.05,0,7); cx.fill(); } cx.fillStyle='#ffd23f'; cx.beginPath(); cx.arc(px,py,T*.04,0,7); cx.fill(); }
       else { cx.fillStyle=r.dark; cx.beginPath(); cx.moveTo(px-T*.1,py+T*.08); cx.lineTo(px-T*.05,py-T*.08); cx.lineTo(px,py+T*.04); cx.lineTo(px+T*.06,py-T*.1); cx.lineTo(px+T*.1,py+T*.08); cx.fill(); } }
     if (c===0 && !river(x,y)) { const edge=W.isF(x-1,y)||W.isF(x+1,y)||W.isF(x,y-1)||W.isF(x,y+1); if (edge||hash(x,y,8)<.62) { const v=hash(x,y,5)<.68?0:1, k=1.3+hash(x,y,6)*.3; list.push([y+.4,()=>img('p'+g+v,()=>svgWrap(sh+PROPS[g][v]),x+(hash(x,y,7)-.5)*.25,y,k,k*1.26)]); } } }
   if (!shut('a')) { cx.fillStyle='#8a5a34'; for (const [x,y] of W.gates.a.cells) cx.fillRect(X(x)-1,Y(y)-1,T+2,T+2); cx.fillStyle='#c48a4e'; for (const [x,y] of W.gates.a.cells) for (let i=0;i<3;i++) cx.fillRect(X(x)-1,Y(y+i/3)+1,T+2,T/3-3); }
@@ -359,6 +376,7 @@ function paint(t) {
     else if (e.k==='npc') { f=()=>img('n'+g+e.who,()=>folk(g,e.who),e.x,e.y,1.15,1.5,{sq:1+bob*.012}); if (near(e)) tags.push([e.who==='shop'?'Shop':TALE[g][e.who],e.fx,e.fy-.65]); }
     else if (e.k==='chest') f=()=>img(S.got[e.id]?'co':'cc',()=>svgWrap(W_SVG[S.got[e.id]?'chestopen':'chest']),e.x,e.y,1,1.26);
     else if (e.k==='item') f=()=>img('i'+g,()=>svgWrap(W_SVG[TALE[g].item]),e.x,e.y,.95,1.2,{up:3+bob*3});
+    else if (e.k==='stone') f=()=>img(S.got[e.id]?'sl':'st',()=>svgWrap(W_SVG[S.got[e.id]?'stonelit':'stone']),e.x,e.y,1.05,1.32);
     else if (e.k==='portal') f=()=>img('po',()=>svgWrap(W_SVG.portal),e.x,e.y,1.7,2.14,{sq:1+bob*.02});
     else if (e.k==='coin') { z=e.fy; f=()=>img('coin',()=>IC.coin,e.x,e.y,.42,.42,{up:T*.22+bob*3}); }
     else if (e.k==='gate') { if (!shut(e.id)) { if (e.id==='a') continue; continue; } if (e.id==='a') continue;
@@ -389,27 +407,29 @@ function top_() { return `<div class="top"><button class="btn" ${act('back2')}>B
 const SCREENS = {
  title() {
   const make = draft.making || !heroes.length;
-  return `<main class="title">${scene(0)}<div class="show"><h1>Spellcaster Quest</h1><p>Five dragons gobbled up the words from the Great Spellbook. Spell them right to win them back!</p><div class="duo"><div>${hero({robe:draft.robe,skin:draft.skin,staff:'crystal',hat:'plain',pet:'owl'})}</div><div>${foe(0,4)}</div></div></div>
+  return `<main class="title">${scene(0)}<div class="show"><h1>Spellcaster Quest</h1><p>Dragons gobbled up the words from the Great Spellbook. Spell them right to win them back!</p><div class="duo"><div>${hero({robe:draft.robe,skin:draft.skin,staff:'crystal',hat:'plain',pet:'owl'})}</div><div>${foe(0,4)}</div></div></div>
   <div class="card">${!make ? `<h2>Who is playing?</h2><div class="saved">${heroes.map(h=>`<div><button class="pick" ${act('load',esc(h.id))}>${hero(h)}<span><b>${esc(h.name)}</b><small>Level ${+h.lv}, ${Object.keys(h.stars).length} battles won</small></span></button><button class="quiet" ${act('del',esc(h.id))}>${sure===h.id?'Tap again to delete':'Delete'}</button></div>`).join('')}</div><div class="row"><button class="btn" ${act('making',1)}>New wizard</button><button class="btn alt" ${act('codeIn')}>I have a code</button></div>`
   : `<h2>Make your wizard</h2><label for="nm">Wizard name</label><input type="text" id="nm" maxlength="14" autocomplete="off" placeholder="A nickname is great" value="${esc(draft.name)}">
    <span class="lab">Robe</span><div class="row">${ROBES.map((c,i)=>`<button class="sw" style="background:${c}" aria-label="${['Red','Blue','Green','Orange','Purple'][i]} robe" aria-pressed="${draft.robe===i}" ${act('robe',i)}></button>`).join('')}</div>
    <span class="lab">Skin</span><div class="row">${SKINS.map((c,i)=>`<button class="sw" style="background:${c}" aria-label="Skin tone ${i+1}" aria-pressed="${draft.skin===i}" ${act('skin',i)}></button>`).join('')}</div>
    <span class="lab">Start at grade</span><div class="gr">${[0,1,2,3,4].map(i=>`<button aria-label="Grade ${i+1}" aria-pressed="${draft.grade===i}" ${act('grade',i)}>${i+1}</button>`).join('')}</div>
    <div class="row" style="margin-top:20px"><button class="btn go" ${act('create')}>Start the quest</button>${heroes.length?`<button class="quiet" ${act('making','')}>Go back</button>`:`<button class="btn alt" ${act('codeIn')}>I have a code</button>`}</div>`}</div></main>`; },
- map() { return top_()+`<main>${REALMS.map((r,g)=>{ const open=realmOpen(g), won=H.stars[g+'-4'], w=H.world?.[g], n=w?(w.side===3)+w.page+w.guard:0; return `<section class="realm${open?'':' shut'}">${scene(g)}<header><h2>${r.name}</h2><span>Grade ${g+1} words</span></header><div class="trip"><div class="who2">${foe(g,4)}</div><span>${!open?'Beat the dragon before this one to come here.':won?`${r.foes[4][1]} is beaten!`:`${n} of 3 pages found`}</span>${open?`<button class="btn" ${act('travel',g)}>${H.realm===g?'You are here':'Go here'}</button>`:`<span class="lk">${IC.lock}</span>`}</div></section>`; }).join('')}</main>`; },
+ map() { const band=(g,open,sc,name,sub,pic,line)=>`<section class="realm${open?'':' shut'}${open&&g!=='t'&&!beaten(g)?' todo':''}">${sc}<header><h2>${name}</h2><span>${sub}</span></header><div class="trip"><div class="who2">${pic}</div><span>${line}</span>${open?`<button class="btn" ${act('travel',g)}>${H.realm===g?'You are here':'Go here'}</button>`:`<span class="lk">${IC.lock}</span>`}</div></section>`;
+  return top_()+`<main>${PLAY.map(g=>{ const r=REALMS[g], open=realmOpen(g), w=H.world?.[g], n=w?(w.side===3)+w.page+w.guard+(g>4&&['s0','s1','s2'].every(k=>w.got[k])):0; return band(g,open,scene(g),r.name,`Grade ${gradeOf(g)+1} words`,foe(g,4),!open?`Beat ${REALMS[g>4?g-5:g-1].foes[4][1]} to come here.`:beaten(g)?`${r.foes[4][1]} is beaten!`:!w?'A new place to explore!':`${n} of ${g>4?4:3} pages found`); }).join('')}
+  ${band('t',realmOpen('t'),scene(4).replaceAll('sk4','skt'),'Endless Tower','A new map on every floor',svgWrap(W_SVG.tower),realmOpen('t')?`You are on floor ${H.tower||1}. It gets harder as you climb!`:'Beat any dragon to come here.')}</main>`; },
  shop() { return top_()+`<main class="page"><h1>Wizard shop</h1><p>Beat monsters and open chests to earn coins. You have ${H.coins}.</p><div class="wares">
   <div class="ware">${IC.potion.replace('class="ic"','')}<b>Healing potion</b><span>Fills 2 hearts. You have ${H.potions} of 5.</span><button class="btn" ${act('buy','potion')} ${H.coins<15||H.potions>=5?'disabled':''}>${H.potions>=5?'Bag is full':'Buy for 15 coins'}</button></div>
-  ${WARES.map(w=>{ const own=H.own.includes(w.k), on=H[w.slot]===w.k, pic = w.slot==='pet' ? `<svg viewBox="-6 -6 62 56" aria-hidden="true">${PETS[w.k]}</svg>` : hero({...H,pet:null,[w.slot]:w.k}); return `<div class="ware">${pic}<b>${w.n}</b><span>${w.d}</span><button class="btn${own?' alt':''}" ${act(own?'wear':'buy',w.k)} ${on||(!own&&H.coins<w.c)?'disabled':''}>${on?(w.slot==='pet'?'With you':'Wearing it'):own?'Use this':`Buy for ${w.c} coins`}</button></div>`; }).join('').replaceAll('Wearing it','In use')}</div></main>`; },
+  ${['staff','hat','pet'].flatMap(s=>WARES.filter(w=>w.slot===s)).map(w=>{ const own=H.own.includes(w.k), on=H[w.slot]===w.k, pic = w.slot==='pet' ? `<svg viewBox="-6 -6 62 56" aria-hidden="true">${PETS[w.k]}</svg>` : hero({...H,pet:null,[w.slot]:w.k}); return `<div class="ware">${pic}<b>${w.n}</b><span>${w.d}</span><button class="btn${own?' alt':''}" ${act(own?'wear':'buy',w.k)} ${on||(!own&&H.coins<w.c)?'disabled':''}>${on?(w.slot==='pet'?'With you':'Wearing it'):own?'Use this':`Buy for ${w.c} coins`}</button></div>`; }).join('').replaceAll('Wearing it','In use')}</div></main>`; },
  book() { const tr=tricky(), list=draft.list ?? (H.list||[]).join(', ');
   return top_()+`<main class="page"><h1>Word book</h1><p>A word is mastered when it is spelled right on the first try two times in a row.</p>
   <h2>My spells</h2><div class="known">${SPELLS.map((s,i)=>`<div class="${has(i)?'':'no'}">${has(i)?IC[s.k]:IC.lock}<span><b>${s.n}</b><br>${has(i)?`${s.t}, ${s.p+bonus('staff')} power${s.x?', '+s.x:''}`:lockText(i)}</span></div>`).join('')}</div>
-  <h2>Words mastered</h2><div class="prog">${WORDS.map((g,i)=>{ const a=g.flat(), n=a.filter(x=>H.w[x.w]?.run>=2).length; return `<div><span>Grade ${i+1}, ${REALMS[i].name}</span><div class="m"><i style="width:${n/a.length*100}%"></i></div><b>${n} of ${a.length}</b></div>`; }).join('')}</div>
+  <h2>Words mastered</h2><div class="prog">${WORDS.map((g,i)=>{ const a=g.flat(), n=a.filter(x=>H.w[x.w]?.run>=2).length; return `<div><span>Grade ${i+1}</span><div class="m"><i style="width:${n/a.length*100}%"></i></div><b>${n} of ${a.length}</b></div>`; }).join('')}</div>
   <h2>Tricky words</h2>${tr.length?`<div class="chips">${tr.map(w=>`<span>${esc(w)}</span>`).join('')}</div><p style="margin-top:14px"><button class="btn go" ${act('duel','tricky')}>Practice these</button></p>`:'<p>None right now. Words that get missed twice in one turn will wait here for practice.</p>'}
   <h2>My own spelling list</h2><p>Grown-ups: type this week’s words from school, with commas or spaces between them.</p><p style="margin-top:8px"><textarea id="ls" rows="3" aria-label="My own spelling list" autocapitalize="off" spellcheck="true">${esc(list)}</textarea></p><p class="note" id="lsn" role="status"></p><button class="btn go" ${act('duel','list')}>Save and practice</button></main>`; },
  world() { return `<main id="stage"><div class="hud" id="hud"></div><div id="toasts" role="status"></div><div class="pad" aria-hidden="true">${['up','left','right','down'].map(d=>`<button tabindex="-1" data-d="${d}" class="${d}"><svg viewBox="0 0 24 24"><path d="M12 4l9 14H3z" fill="currentColor"/></svg></button>`).join('')}</div><div id="panel" hidden></div></main>`; }
 };
 function hud() { const n=$('#hud'); if (!n) return; n.innerHTML = `<div class="hrow"><div class="me">${hero(H)}<div><b>${esc(H.name)}, level ${H.lv}</b>${hearts()}<div class="xp" role="img" aria-label="${H.xp} of ${need(H.lv)} XP"><i style="width:${Math.min(100,H.xp/need(H.lv)*100)}%"></i></div></div></div>
-  <span class="stat" aria-label="${H.coins} coins">${IC.coin}${H.coins}</span><span class="stat" aria-label="${pages()} of 3 pages">${svgWrap(W_SVG.page,'10 4 80 104').replace('<svg','<svg class="ic"')}${pages()}/3</span>
+  <span class="stat" aria-label="${H.coins} coins">${IC.coin}${H.coins}</span><span class="stat" aria-label="${pages()} of ${W.need} ${W.floor?'rune stones':'pages'}">${svgWrap(W_SVG[W.floor?'stonelit':'page'],'10 4 80 112').replace('<svg','<svg class="ic"')}${pages()}/${W.need}</span>
   <button ${act('drink')} aria-label="Drink a potion, ${H.potions} left" ${!H.potions||H.hp>=hmax()?'disabled':''}>${IC.potion}${H.potions}</button><button ${act('go','map')}>Map</button><button ${act('go','book')}>Words</button><button ${act('settings')} aria-label="Settings">${IC.gear}</button></div><div class="goal">${esc(quest()[0])}</div>`; }
 function toast(s) { const n=$('#toasts'); if (!n) return; const d=document.createElement('div'); d.textContent=s; n.append(d); while (n.children.length>4) n.firstChild.remove(); setTimeout(()=>d.remove(),4200); }
 function talk(name, pic, lines, after) { D={name,pic,lines,i:0,after}; panel(); }
@@ -433,7 +453,7 @@ function panel(cls) {
   P.innerHTML = `<div class="in">${h}</div>`;
 }
 function draw() { document.body.classList.toggle('play',view==='world'); app.innerHTML = SCREENS[view](); if (view==='world') { $('#stage').prepend(canvas); VW=0; size(); hud(); panel(); } }
-function go(v) { hush(); held=[]; path=[]; view=v; draw(); scrollTo(0,0); }
+function go(v) { hush(); held=[]; path=[]; view=v; draw(); scrollTo(0,0); if (v==='map') $('.realm.todo')?.scrollIntoView({block:'center'}); }
 
 // ---------- moving a wizard to another device ----------
 let coming = null;
@@ -461,10 +481,10 @@ function linkIn() { const m=location.hash.match(/^#w-([0-9A-Za-z-]+)$/); if (!m)
 // ---------- input ----------
 const DO = {
  robe:v=>{draft.robe=+v;draw();}, skin:v=>{draft.skin=+v;draw();}, grade:v=>{draft.grade=+v;draw();}, making:v=>{draft.making=!!v;draw();},
- create() { const n=draft.name.trim()||'Wizard'; H={id:'h'+Date.now().toString(36)+rnd(1e6).toString(36),name:n,robe:draft.robe,skin:draft.skin,start:draft.grade,lv:1,xp:0,coins:20,potions:1,own:['oak','plain'],staff:'oak',hat:'plain',pet:null,stars:{},w:{},list:[],adapt:0,good:0,t:0}; heroes.push(H); draft.making=false; draft.name=''; save(); sfx('win'); enter(H.start); },
+ create() { const n=draft.name.trim()||'Wizard'; H={id:'h'+Date.now().toString(36)+rnd(1e6).toString(36),name:n,robe:draft.robe,skin:draft.skin,start:draft.grade,lv:1,xp:0,coins:20,potions:1,own:['oak','plain'],staff:'oak',hat:'plain',pet:null,stars:{},w:{},list:[],news:2,adapt:0,good:0,t:0}; heroes.push(H); draft.making=false; draft.name=''; save(); sfx('win'); enter(H.start); },
  load(v) { H=heroes.find(h=>h.id===v); enter(H.realm ?? topGrade()); },
  del(v) { if (sure!==v) { sure=v; return draw(); } sure=null; heroes=heroes.filter(h=>h.id!==v); store(); cloud(()=>db.doc(`data/users/${uid}/${v}`).delete()); draw(); },
- showCode, copy, codeIn:()=>codeIn(), bring, shutMove() { draft.code=''; $('#mv').close(); }, go, back2:()=>go('world'), travel:v=>+v===H.realm?go('world'):realmOpen(+v)&&enter(+v,true),
+ showCode, copy, codeIn:()=>codeIn(), bring, shutMove() { draft.code=''; $('#mv').close(); }, go, back2:()=>go('world'), travel(v) { const g=v==='t'?v:+v; if (g===H.realm) go('world'); else if (realmOpen(g)) enter(g,true); },
  spell:v=>pick(+v), tile:v=>put(B.q.bank[v].c,+v), key:v=>put(v), slot:v=>B.phase==='spell'&&unput(+v), back, cast, next, hint, drink, leave, line:nextLine, read:()=>speak(D.lines[D.i]).catch(()=>toast('No voice is available here.')),
  hear:()=>say(B.q), peek() { const q=B.q; if (B.phase!=='spell' || !q.peeks || $('#clue .bigword')) return; q.peek=true; q.peeks--; hush(); panel(); flash(q,false,true); },
  buy(v) { if (v==='potion') { if (H.coins<15||H.potions>=5) return; H.coins-=15; H.potions++; } else { const w=WARES.find(w=>w.k===v); if (H.coins<w.c||H.own.includes(v)) return; H.coins-=w.c; H.own.push(v); H[w.slot]=v; } sfx('buy'); save(); draw(); },
